@@ -33,7 +33,7 @@
 <main class="flex-grow pt-[140px] pb-stack-lg">
     <!-- Header -->
     <header class="px-margin-mobile md:px-margin-desktop pb-stack-lg border-b border-outline-variant/20">
-        <h1 class="font-display-lg text-display-lg uppercase text-on-surface tracking-tighter leading-none mb-stack-sm">
+        <h1 id="store-title" class="font-display-lg text-display-lg uppercase text-on-surface tracking-tighter leading-none mb-stack-sm">
             Gear <br class="md:hidden"/><span class="text-secondary-container opacity-80">Supply</span>
         </h1>
         <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl border-l-2 border-secondary-container pl-4 mt-stack-md">
@@ -104,6 +104,14 @@
             <button id="load-more" class="hidden border-2 border-on-surface text-on-surface font-headline-lg text-headline-lg-mobile uppercase px-8 py-2 hover:bg-on-surface hover:text-primary-container transition-colors">Cargar más</button>
         </div>
     </section>
+
+    <!-- Tienda en stand-by (SHOP_ENABLED=false): "Coming soon" en lugar del contenido. -->
+    <script>
+        if (window.NT_SHOP_OPEN !== true) {
+            document.getElementById("store-title").innerHTML = 'Coming <br class="md:hidden"/><span class="text-secondary-container opacity-80">soon</span>';
+            document.getElementById("drops").style.display = "none"; document.getElementById("catalog").style.display = "none";
+        }
+    </script>
 </main>
 
 <script src="assets/js/api.js?v=2"></script>
@@ -482,9 +490,11 @@
     F.q.value = initial.q;
     F.stock.checked = initial.stock;
     F.sort.value = initial.sort;
-    renderTabs();
-    loadFacets(initial).then(() => loadCatalog());
-    loadDrops();
+    if (window.NT_SHOP_OPEN === true) {
+        renderTabs();
+        loadFacets(initial).then(() => loadCatalog());
+        loadDrops();
+    }
 
     let searchTimer = null;
     F.q.addEventListener("input", () => {

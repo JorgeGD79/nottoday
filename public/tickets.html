@@ -19,7 +19,7 @@
 <main class="flex-grow pt-[140px] pb-stack-lg">
     <!-- Header -->
     <header class="px-margin-mobile md:px-margin-desktop pb-stack-lg border-b border-outline-variant/20">
-        <h1 class="font-display-lg text-display-lg uppercase text-on-surface tracking-tighter leading-none mb-stack-sm">
+        <h1 id="tickets-title" class="font-display-lg text-display-lg uppercase text-on-surface tracking-tighter leading-none mb-stack-sm">
             Tickets
         </h1>
         <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl border-l-2 border-secondary-container pl-4 mt-stack-md">
@@ -33,6 +33,14 @@
         <div class="p-stack-md hidden md:block"><div class="nt-skeleton aspect-[4/5]"></div></div>
         <div class="p-stack-md hidden lg:block"><div class="nt-skeleton aspect-[4/5]"></div></div>
     </div>
+
+    <!-- Tienda en stand-by (SHOP_ENABLED=false): "Coming soon" en lugar del contenido. -->
+    <script>
+        if (window.NT_SHOP_OPEN !== true) {
+            document.getElementById("tickets-title").innerHTML = 'Coming <br class="md:hidden"/><span class="text-secondary-container opacity-80">soon</span>';
+            document.getElementById("tickets-grid").style.display = "none";
+        }
+    </script>
 </main>
 
 <script src="assets/js/api.js?v=2"></script>
@@ -154,7 +162,7 @@
         }
     }
 
-    loadTickets();
+    if (window.NT_SHOP_OPEN === true) loadTickets();
 </script>
 <script src="assets/js/redesign.js?v=2"></script>
 </body>

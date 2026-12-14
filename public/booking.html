@@ -21,7 +21,7 @@
     <div class="md:col-span-12 mb-12">
         <h1 class="font-display-lg text-display-lg uppercase mb-4 mt-2">Make It<br/><span class="text-secondary-container">Happen</span></h1>
         <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
-            Línea directa para colaborar con la marca: patrocinio de eventos, cápsulas de ropa, producción de contenido y experiencias con el colectivo. Construimos con quien comparte la visión.
+            ¿Tienes un proyecto en mente? Construyamos algo juntos.
         </p>
         <!-- La contratación de artistas la lleva el management de cada uno: no pasa por aquí. -->
         <p class="font-label-mono text-[11px] text-on-surface-variant uppercase tracking-wide mt-4 max-w-2xl">
@@ -34,16 +34,6 @@
         <div class="nt-card" id="form-collab">
             <h2 class="font-headline-lg text-headline-lg uppercase mb-8">Propuesta de colaboración</h2>
             <form class="space-y-6" novalidate>
-                <!-- Servicio de interés cuando se llega desde una tarjeta de Servicios (?service=...) -->
-                <div id="cl-service-box" class="hidden border border-secondary-container/50 px-4 py-3 flex items-center justify-between gap-3">
-                    <span class="font-label-mono text-[12px] uppercase tracking-wide">
-                        <span class="text-on-surface-variant">Servicio:</span> <span id="cl-service-label" class="text-secondary-container"></span>
-                    </span>
-                    <button type="button" id="cl-service-clear" class="text-on-surface-variant hover:text-secondary-container" aria-label="Quitar servicio">
-                        <span class="material-symbols-outlined text-[18px]">close</span>
-                    </button>
-                    <input type="hidden" id="cl-service" name="service"/>
-                </div>
                 <div>
                     <label class="nt-label" for="cl-brand">Empresa / Marca</label>
                     <input class="nt-input" id="cl-brand" name="brandName" placeholder="Nombre de la marca" required type="text"/>
@@ -53,8 +43,8 @@
                     <input class="nt-input" id="cl-name" name="requesterName" placeholder="Nombre completo" required minlength="2" maxlength="150" type="text"/>
                 </div>
                 <div>
-                    <label class="nt-label" for="cl-email">Email profesional</label>
-                    <input class="nt-input" id="cl-email" name="email" placeholder="work@company.com" required type="email"/>
+                    <label class="nt-label" for="cl-email">Email</label>
+                    <input class="nt-input" id="cl-email" name="email" placeholder="tu@email.com" required type="email"/>
                 </div>
                 <div>
                     <label class="nt-label">Tipo de colaboración</label>
@@ -118,22 +108,12 @@
         });
     }
 
-    // ------- Servicio de interés (?service=... desde services.html) -------
-    function setService(name) {
-        document.getElementById("cl-service").value = name;
-        document.getElementById("cl-service-label").textContent = name;
-        document.getElementById("cl-service-box").classList.toggle("hidden", !name);
-    }
-    setService(new URLSearchParams(location.search).get("service") || "");
-    document.getElementById("cl-service-clear").addEventListener("click", () => setService(""));
-
     // ------- Envío a POST /api/bookings -------
-    // El backend acepta { type, requesterName, email, details }. Marca, tipo y
-    // servicio se pliegan dentro de `details` para no perder contexto.
+    // El backend acepta { type, requesterName, email, details }. Marca y tipo
+    // se pliegan dentro de `details` para no perder contexto.
     function composeDetails() {
         const get = (name) => (form.elements[name] ? form.elements[name].value.trim() : "");
         const lines = [get("details")];
-        if (get("service")) lines.push(`Servicio: ${get("service")}`);
         if (get("brandName")) lines.push(`Marca: ${get("brandName")}`);
         if (get("partnershipType")) lines.push(`Tipo de colaboración: ${get("partnershipType")}`);
         return lines.filter(Boolean).join("\n");

@@ -104,8 +104,11 @@ interface RenderOptions {
   content?: string;
 }
 
+// Interruptores del sitio que el front necesita conocer antes de pintar el menú.
+const siteConfigScript = () => `<script>window.NT_SHOP_OPEN=${env.SHOP_ENABLED ? "true" : "false"};</script>`;
+
 function render(html: string, o: RenderOptions): string {
-  let out = html;
+  let out = html.replace("</head>", `${siteConfigScript()}\n</head>`);
   if (o.title !== undefined) out = out.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(o.title)}</title>`);
   // product.html trae su propio bloque <!--SEO--> (title + description por defecto).
   if (out.includes("<!--SEO-->")) out = out.replace(/<!--SEO-->[\s\S]*?<!--\/SEO-->/, o.head);
@@ -180,11 +183,6 @@ const STATIC_PAGES: StaticPage[] = [
     file: "store.html",
     path: "/store.html",
     description: "Tienda oficial de NOT TODAY: ropa diseñada desde cero, joyas, drops exclusivos y merch del colectivo.",
-  },
-  {
-    file: "services.html",
-    path: "/services.html",
-    description: "Servicios de NOT TODAY: producción de eventos, N-TY Sessions privadas y más, con la visión y el equipo del colectivo.",
   },
   {
     file: "booking.html",
@@ -507,8 +505,8 @@ async function sitemap(_request: FastifyRequest, reply: FastifyReply) {
       `<?xml version="1.0" encoding="UTF-8"?>`,
       `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
       ...STATIC_PAGES.filter((p) => !p.noindex).map((p) => entry(absUrl(p.path))),
-      ...categories.map((c) => entry(absUrl(`/tienda/${encodeURIComponent(c.slug)}`), c.updatedAt)),
-      ...products.map((p) => entry(absUrl(`/producto/${encodeURIComponent(p.slug)}`), p.updatedAt)),
+      ...(env.SHOP_ENABLED ? categories.map((c) => entry(absUrl(`/tienda/${encodeURIComponent(c.slug)}`), c.updatedAt)) : []),
+      ...(env.SHOP_ENABLED ? products.map((p) => entry(absUrl(`/producto/${encodeURIComponent(p.slug)}`), p.updatedAt)) : []),
       ...events.map((e) => entry(absUrl(`/evento/${encodeURIComponent(e.slug)}`), e.updatedAt)),
       ...artists.map((a) => entry(absUrl(`/artista/${encodeURIComponent(a.slug)}`), a.updatedAt)),
       `</urlset>`,
@@ -541,10 +539,21 @@ export async function seoRoutes(fastify: FastifyInstance) {
   fastify.get("/", (_request, reply) => serveStatic(STATIC_PAGES[0], reply));
   fastify.get("/store.html", storePage);
 
-  fastify.get("/producto/:slug", productPage);
+  // Con la tienda cerrada, fichas de producto (también entradas) y categorías no
+  // se pueden abrir: vuelven a la página "Coming soon" (302, es temporal).
+  const shopOnly = <R extends FastifyRequest>(handler: (request: R, reply: FastifyReply) => unknown) =>
+    (request: R, reply: FastifyReply) => (env.SHOP_ENABLED ? handler(request, reply) : reply.redirect("/store.html", 302));
+  fastify.get("/producto/:slug", shopOnly(productPage));
+  fastify.get("/product.html", async (_request, reply) => {
+    if (!env.SHOP_ENABLED) return reply.redirect("/store.html", 302);
+    const html = await template("product.html");
+    return sendHtml(reply, html.replace("</head>", `${siteConfigScript()}\n</head>`));
+  });
   fastify.get("/evento/:slug", eventPage);
   fastify.get("/artista/:slug", artistPage);
-  fastify.get("/tienda/:slug", categoryPage);
+  fastify.get("/tienda/:slug", shopOnly(categoryPage));
+  // Servicios ya no existe: sus enlaces antiguos llevan a Contacto.
+  fastify.get("/services.html", (_request, reply) => reply.redirect("/booking.html", 301));
 
   // La antigua página "Projects" es ahora Eventos.
   fastify.get("/projects.html", (_request, reply) => reply.redirect("/events.html", 301));

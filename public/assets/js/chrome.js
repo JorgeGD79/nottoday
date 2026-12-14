@@ -9,6 +9,10 @@
 // ============================================================
 
 const NTChrome = (() => {
+  // Tienda en stand-by: el servidor inyecta window.NT_SHOP_OPEN (SHOP_ENABLED).
+  // Mientras esté cerrada, SHOP es un enlace directo a la página "Coming soon",
+  // sin submenú ni carrito.
+  const SHOP_OPEN = window.NT_SHOP_OPEN === true;
   const LAB_ITEMS = [
     { label: "N-TY SESSION", href: "sessions.html" },
     { label: "N-TY RADIO", href: "radio.html" },
@@ -22,12 +26,11 @@ const NTChrome = (() => {
   const CONTACT_ITEMS = [
     { label: "COLABORACIONES", href: "booking.html" },
     { label: "SOBRE NOSOTROS", href: "about.html" },
-    { label: "SERVICIOS", href: "services.html" },
   ];
   // Eventos va en LAB, con Sessions y Radio; en SHOP solo se compra (tickets incluidos).
   const LAB_VIEWS = ["sessions", "radio", "events"];
   const SHOP_VIEWS = ["store", "tickets"];
-  const CONTACT_VIEWS = ["booking", "about", "services"];
+  const CONTACT_VIEWS = ["booking", "about"];
 
   function activeGroup(active) {
     if (SHOP_VIEWS.includes(active)) return "shop";
@@ -63,7 +66,7 @@ const NTChrome = (() => {
     const ag = activeGroup(active);
     const items = [
       navItemHtml("lab", "LAB", { activeGroup: ag, href: "sessions.html", children: LAB_ITEMS }),
-      navItemHtml("shop", "SHOP", { activeGroup: ag, href: "store.html", children: SHOP_ITEMS }),
+      navItemHtml("shop", "SHOP", { activeGroup: ag, href: "store.html", children: SHOP_OPEN ? SHOP_ITEMS : null }),
       navItemHtml("news", "NEWSLETTER", { activeGroup: ag, href: "newsletter.html" }),
       navItemHtml("contacto", "CONTACTO", { activeGroup: ag, href: "booking.html", children: CONTACT_ITEMS }),
     ].join("");
@@ -76,10 +79,10 @@ const NTChrome = (() => {
         </a>
         <div class="hidden md:block" style="width:1px;height:20px;background:#444748;"></div>
         <div id="nt-nav-items" class="hidden md:flex items-stretch">${items}</div>
-        <button data-cart-toggle aria-label="Abrir carrito" class="relative flex items-center justify-center p-1.5 text-on-surface hover:text-secondary transition-colors">
+        ${SHOP_OPEN ? `<button data-cart-toggle aria-label="Abrir carrito" class="relative flex items-center justify-center p-1.5 text-on-surface hover:text-secondary transition-colors">
           <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
           <span data-cart-count class="hidden absolute -top-0.5 -right-0.5 bg-secondary-container text-primary-container font-label-mono text-[10px] w-4 h-4 items-center justify-center">0</span>
-        </button>
+        </button>` : ""}
       </nav>
     </div>`;
   }
@@ -103,7 +106,6 @@ const NTChrome = (() => {
         <div class="font-label-mono text-[11px] text-on-surface-variant tracking-[0.06em] uppercase mb-3">Info</div>
         <div class="flex flex-col gap-1.5 font-label-mono text-[12px]">
           <a href="about.html" class="text-on-surface-variant hover:text-secondary transition-colors w-fit">Sobre Nosotros</a>
-          <a href="services.html" class="text-on-surface-variant hover:text-secondary transition-colors w-fit">Servicios</a>
           <a href="track.html" class="text-on-surface-variant hover:text-secondary transition-colors w-fit">Seguimiento de pedido</a>
         </div>
       </div>
@@ -123,10 +125,10 @@ const NTChrome = (() => {
   // Mismos 4 botones que el nav de escritorio (LAB/SHOP/NEWSLETTER/CONTACTO).
   // Los que en escritorio tienen desplegable abren aquí una hoja encima de la
   // barra con las mismas opciones; sin ella, Radio, Events, Jewelry, Tickets,
-  // Sobre nosotros y Servicios no tenían acceso desde el móvil.
+  // y Sobre nosotros no tenían acceso desde el móvil.
   const MOBILE_TABS = [
     { group: "lab", href: "sessions.html", icon: "science", label: "LAB", children: LAB_ITEMS },
-    { group: "shop", href: "store.html", icon: "shopping_bag", label: "SHOP", children: SHOP_ITEMS },
+    { group: "shop", href: "store.html", icon: "shopping_bag", label: "SHOP", children: SHOP_OPEN ? SHOP_ITEMS : null },
     { group: "news", href: "newsletter.html", icon: "mail", label: "NEWSLETTER" },
     { group: "contacto", href: "booking.html", icon: "edit_calendar", label: "CONTACTO", children: CONTACT_ITEMS },
   ];

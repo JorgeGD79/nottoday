@@ -397,6 +397,8 @@ export function abandonedCartEmail(cart: {
 // --------------------------------------------------------------------------
 
 export interface NewsletterCampaignContent {
+  /** Con id, el email enlaza a su número en la web (newsletter.html?numero=<id>). */
+  id?: string;
   subject: string;
   preheader?: string | null;
   heading: string;
@@ -406,6 +408,48 @@ export interface NewsletterCampaignContent {
   ctaUrl?: string | null;
 }
 
+// "NTY Notes": la versión email de la newsletter, con la misma cabecera tipo
+// revista que newsletter.html. Tablas y estilos inline para los clientes de correo.
+function newsletterLayout(campaign: NewsletterCampaignContent, unsub: string) {
+  const font = "Helvetica,Arial,sans-serif";
+  const site = escapeHtml(env.APP_URL.replace(/^https?:\/\//, ""));
+  const webUrl = campaign.id
+    ? `${env.APP_URL}/newsletter.html?numero=${encodeURIComponent(campaign.id)}`
+    : `${env.APP_URL}/newsletter.html`;
+  const today = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" });
+  const row = (style: string, content: string, cls = "px") =>
+    `<tr><td class="${cls}" style="${style}">${content}</td></tr>`;
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(campaign.heading)}</title>
+<style>@media(max-width:620px){.px{padding-left:20px!important;padding-right:20px!important}.h1{font-size:36px!important}}</style></head>
+<body style="margin:0;padding:0;background:#050505;">
+  ${campaign.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(campaign.preheader)}</div>` : ""}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050505;">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#131313;color:#ece9e8;border-collapse:collapse;">
+        ${row("padding:22px 36px;border-bottom:3px solid #ece9e8;", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="font:700 13px ${font};color:#a9a4a2;">${escapeHtml(today)}</td>
+          <td align="right"><a href="${escapeHtml(webUrl)}" style="font:700 13px ${font};color:${ACCENT};">Ver en la web</a></td>
+        </tr></table>`)}
+        ${row(`padding:26px 36px 6px;font:700 72px/0.85 ${font};letter-spacing:-3px;color:#ece9e8;`, `NTY <span style="color:${ACCENT};font-weight:400;font-size:34px;letter-spacing:-1px;">Notes</span>`)}
+        ${row(`padding:10px 36px 26px;font:14px/1.5 ${font};color:#a9a4a2;`, "Lo que pasa dentro del colectivo, cada dos semanas.")}
+        ${campaign.imageUrl ? row("padding:0;", `<img src="${escapeHtml(campaign.imageUrl)}" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;">`, "") : ""}
+        ${row(`padding:30px 36px 0;font:700 46px/1 ${font};letter-spacing:-1.5px;color:#ece9e8;`, escapeHtml(campaign.heading), "px h1")}
+        ${campaign.preheader ? row(`padding:16px 36px 0;font:18px/1.5 ${font};color:#cfcac8;`, escapeHtml(campaign.preheader)) : ""}
+        ${row(`padding:20px 36px 8px;font:16px/1.65 ${font};color:#d6d2d0;`, renderNewsletterBodyHtml(campaign.body))}
+        ${campaign.ctaLabel && campaign.ctaUrl
+          ? row("padding:0 36px 34px;", `<a href="${escapeHtml(campaign.ctaUrl)}" style="display:inline-block;background:#ece9e8;color:#131313;font:700 15px ${font};padding:14px 22px;text-decoration:none;">${escapeHtml(campaign.ctaLabel)} &rarr;</a>`)
+          : ""}
+        ${row(`padding:26px 36px;background:${ACCENT};color:#131313;`, `<div style="font:700 22px/1.2 ${font};">Lee este número y los anteriores en la web</div>
+          <div style="margin-top:14px;"><a href="${escapeHtml(webUrl)}" style="display:inline-block;background:#131313;color:#ece9e8;font:700 14px ${font};padding:12px 20px;text-decoration:none;">Abrir NTY Notes</a></div>`)}
+        ${row(`padding:26px 36px 32px;font:12px/1.6 ${font};color:#8d8886;border-top:1px solid #2c2a2a;`, `Recibes este correo porque te suscribiste a la newsletter de ${BRAND} en ${site}.<br>
+          <a href="${escapeHtml(unsub)}" style="color:#a9a4a2;">Darme de baja</a> · <a href="${env.APP_URL}/privacy.html" style="color:#a9a4a2;">Privacidad</a> · ${BRAND} COLLECTIVE`)}
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+}
+
 /**
  * Email de una campaña. `unsubscribeToken` es el del suscriptor destinatario;
  * sin él (vista previa o correo de prueba) el enlace de baja lleva a la página
@@ -413,18 +457,7 @@ export interface NewsletterCampaignContent {
  */
 export function newsletterCampaignEmail(campaign: NewsletterCampaignContent, unsubscribeToken: string | null) {
   const unsub = unsubscribeToken ? unsubscribeUrl(unsubscribeToken) : `${env.APP_URL}/newsletter.html`;
-  const image = campaign.imageUrl
-    ? `<img src="${escapeHtml(campaign.imageUrl)}" alt="" width="504" style="display:block;width:100%;max-width:504px;height:auto;margin:0 0 20px;border:0;">`
-    : "";
-  const cta = campaign.ctaLabel && campaign.ctaUrl
-    ? `<p style="margin:24px 0 0;">${button(campaign.ctaUrl, campaign.ctaLabel)}</p>`
-    : "";
-  const html = layout(
-    campaign.heading,
-    `${image}${renderNewsletterBodyHtml(campaign.body)}${cta}`,
-    `Recibes este correo porque te suscribiste a la newsletter de ${BRAND} en ${escapeHtml(env.APP_URL.replace(/^https?:\/\//, ""))}. <a href="${escapeHtml(unsub)}" style="color:#8e9192;">Darme de baja</a>.`,
-    campaign.preheader ?? ""
-  );
+  const html = newsletterLayout(campaign, unsub);
   const text = [
     campaign.heading.toUpperCase(),
     renderNewsletterBodyText(campaign.body),

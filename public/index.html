@@ -56,11 +56,8 @@
             </p>
 
             <div class="flex flex-wrap gap-gutter mt-11" style="animation: nty-rise-soft 1.2s cubic-bezier(.22,1,.36,1) 1.5s both;">
-                <a href="store.html" class="flex items-center gap-3 bg-secondary-container text-on-secondary font-label-mono text-[11px] tracking-[0.14em] uppercase font-bold px-6 py-4 hover:bg-on-surface hover:text-primary-container transition-colors">
-                    ENTRAR A LA TIENDA<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                </a>
-                <a href="sessions.html" class="flex items-center gap-3 bg-surface-container-highest text-on-surface font-label-mono text-[11px] tracking-[0.14em] uppercase px-6 py-4 hover:border-secondary-container hover:text-secondary-container hover:bg-secondary-container/10 transition-colors">
-                    VER MÁS<span class="material-symbols-outlined text-[18px]">south</span>
+                <a href="sessions.html" class="flex items-center gap-3 bg-secondary-container text-on-secondary font-label-mono text-[11px] tracking-[0.14em] uppercase font-bold px-6 py-4 hover:bg-on-surface hover:text-primary-container transition-colors">
+                    NTY SESSIONS<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                 </a>
             </div>
         </div>
@@ -241,7 +238,8 @@
     }
 
     loadEvents();
-    loadDropBanner();
+    // Con la tienda en stand-by (coming soon) no se anuncia ningún drop.
+    if (window.NT_SHOP_OPEN === true) loadDropBanner();
 
     // ------- Hero: arranca el vídeo un poco adentro del clip (evita la
     // intro) y, al hacer loop, vuelve a ese punto en vez de al frame 0 -------

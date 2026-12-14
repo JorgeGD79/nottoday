@@ -18,6 +18,7 @@ import { AppError } from "@/utils/AppError";
  * (tarjeta, Apple Pay o Google Pay indistintamente).
  */
 export async function checkoutHandler(request: FastifyRequest, reply: FastifyReply) {
+  if (!env.SHOP_ENABLED) throw new AppError("La tienda está cerrada por ahora (coming soon)", 503);
   const input = checkoutSchema.parse(request.body);
   const { order, clientSecret, simulated } = await checkout(input);
 
