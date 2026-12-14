@@ -42,12 +42,61 @@ const envSchema = z
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
 
+    // URL pública de la web (sin barra final). Se usa para los enlaces e imágenes
+    // (QR de entradas, seguimiento, baja de newsletter) que van dentro de los emails.
+    APP_URL: z
+      .string()
+      .url()
+      .default("http://localhost:4000")
+      .transform((v) => v.replace(/\/+$/, "")),
+
+    // Interruptor general de emails. Apagado por defecto: mientras sea false no
+    // sale ningún correo (se registran en el log), aunque haya RESEND_API_KEY.
+    EMAILS_ENABLED: booleanFlag,
+
+    // Emails transaccionales vía Resend (https://resend.com). Opcional: sin
+    // RESEND_API_KEY los emails no se envían, solo se registran en el log.
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.string().default("NOT TODAY <no-reply@nottoday.com>"),
+    // Buzón que recibe los avisos internos (bookings nuevos) y las respuestas.
+    EMAIL_REPLY_TO: z.string().email().optional(),
+
+    // Envío de newsletters desde el panel (campañas y correos de prueba).
+    // Apagado por defecto e independiente de EMAILS_ENABLED: se pueden activar
+    // los emails de pedidos sin permitir envíos masivos. Con false, el panel deja
+    // redactar y previsualizar, pero no sale ningún correo de newsletter.
+    NEWSLETTER_SENDING_ENABLED: booleanFlag,
+    // Pausa entre correos de una campaña (Resend admite ~2 por segundo en el plan base).
+    NEWSLETTER_SEND_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).default(600),
+
+    // Datos fiscales del emisor que aparecen en las facturas y en el aviso legal
+    // de la web (GET /api/legal: una sola fuente para facturas y páginas).
+    COMPANY_NAME: z.string().default("NOT TODAY COLLECTIVE"),
+    COMPANY_TAX_ID: z.string().default("[NIF PENDIENTE]"),
+    COMPANY_ADDRESS: z.string().default("[Dirección fiscal pendiente]"),
+    COMPANY_EMAIL: z.string().default(""),
+    // Datos registrales (Registro Mercantil o el que corresponda). Opcional.
+    COMPANY_REGISTRY: z.string().default(""),
+    // IVA aplicado al envío (los productos llevan el suyo propio).
+    SHIPPING_TAX_RATE: z.coerce.number().min(0).max(100).default(21),
+    // Unidades disponibles a partir de las cuales se avisa de stock bajo.
+    LOW_STOCK_THRESHOLD: z.coerce.number().int().nonnegative().default(3),
+    // Solo se recuerdan carritos abandonados hace menos de N días.
+    ABANDONED_CART_REMINDER_MAX_AGE_DAYS: z.coerce.number().int().positive().default(7),
+
+    // Tienda abierta al público. Con false (por defecto, mientras ropa, joyas y
+    // entradas no están listas) la web muestra "Coming soon" en Tienda y Tickets,
+    // oculta carrito, submenú SHOP y banner del drop, redirige fichas de producto
+    // y categorías a /store.html, las quita del sitemap y rechaza nuevos pagos.
+    SHOP_ENABLED: booleanFlag,
+
     // Solo desarrollo/pruebas: salta la llamada a Stripe en el checkout y confirma
     // el pedido como pagado directamente, para poder simular la web de punta a punta
     // sin claves de Stripe reales. PROHIBIDO en producción (ver superRefine).
     CHECKOUT_SKIP_STRIPE: booleanFlag,
 
-    ABANDONED_CART_CRON: z.string().default("0 */2 * * *"),
+    // Cada 15 min: además del barrido de carritos, avisa de los drops que acaban de abrir.
+    ABANDONED_CART_CRON: z.string().default("*/15 * * * *"),
     ABANDONED_CART_THRESHOLD_HOURS: z.coerce.number().default(2),
 
     // Expiración de pedidos PENDIENTE que nunca se pagan: libera la reserva de stock.

@@ -1,6 +1,15 @@
 // Design tokens del design system NOT TODAY (Material-ish dark + brutalist).
-// Debe cargarse DESPUÉS del script del CDN de Tailwind y ANTES del contenido.
-tailwind.config = {
+// Tailwind se compila en el build (npm run build:css) a public/assets/css/tailwind.css,
+// en vez de generarse en el navegador con el CDN: menos JS y sin parpadeo al cargar.
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: [
+    "./public/**/*.html",
+    "./public/assets/js/*.js", // sin vendor/ (librerías de terceros)
+    // HTML que el servidor inyecta en las páginas (fichas de evento/artista).
+    "./src/modules/public/seo/**/*.ts",
+  ],
+  plugins: [require("@tailwindcss/forms"), require("@tailwindcss/container-queries")],
   darkMode: "class",
   theme: {
     extend: {
@@ -69,22 +78,24 @@ tailwind.config = {
         gutter: "16px",
       },
       fontFamily: {
-        "headline-xl": ["Anton"],
-        "body-lg": ["Hanken Grotesk"],
-        "display-lg": ["Anton"],
-        "headline-lg": ["Anton"],
-        "label-mono": ["JetBrains Mono"],
-        "body-md": ["Hanken Grotesk"],
-        "headline-lg-mobile": ["Anton"],
+        "headline-xl": ["Nexa", "sans-serif"],
+        "body-lg": ["TT Firs Neue", "sans-serif"],
+        "display-lg": ["Nexa", "sans-serif"],
+        "headline-lg": ["Nexa", "sans-serif"],
+        "label-mono": ["JetBrains Mono", "monospace"],
+        "body-md": ["TT Firs Neue", "sans-serif"],
+        "headline-lg-mobile": ["Nexa", "sans-serif"],
       },
+      // Nexa solo trae Bold(700)/Light(300), sin Regular — los titulares
+      // pasan a weight 700 (antes 400 con Sora) para caer siempre en Nexa-Bold.
       fontSize: {
-        "headline-xl": ["64px", { lineHeight: "100%", letterSpacing: "-0.02em", fontWeight: "400" }],
+        "headline-xl": ["64px", { lineHeight: "100%", letterSpacing: "-0.02em", fontWeight: "700" }],
         "body-lg": ["18px", { lineHeight: "160%", fontWeight: "400" }],
-        "display-lg": ["96px", { lineHeight: "90%", letterSpacing: "-0.04em", fontWeight: "400" }],
-        "headline-lg": ["48px", { lineHeight: "110%", fontWeight: "400" }],
+        "display-lg": ["96px", { lineHeight: "90%", letterSpacing: "-0.04em", fontWeight: "700" }],
+        "headline-lg": ["48px", { lineHeight: "110%", fontWeight: "700" }],
         "label-mono": ["14px", { lineHeight: "120%", letterSpacing: "0.05em", fontWeight: "500" }],
         "body-md": ["16px", { lineHeight: "160%", fontWeight: "400" }],
-        "headline-lg-mobile": ["36px", { lineHeight: "110%", fontWeight: "400" }],
+        "headline-lg-mobile": ["36px", { lineHeight: "110%", fontWeight: "700" }],
       },
     },
   },

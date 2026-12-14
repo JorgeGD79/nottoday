@@ -23,6 +23,7 @@ import { adminBookingsRoutes } from "@/modules/admin/bookings/bookings.routes";
 import { adminLogsRoutes } from "@/modules/admin/logs/logs.routes";
 import { shopRoutes } from "@/modules/public/shop/shop.routes";
 import { dropsRoutes } from "@/modules/public/drops/drops.routes";
+import { ticketsRoutes } from "@/modules/public/tickets/tickets.routes";
 import { cartRoutes } from "@/modules/public/cart/cart.routes";
 import { checkoutRoutes } from "@/modules/public/checkout/checkout.routes";
 import { publicBookingsRoutes } from "@/modules/public/bookings/bookings.routes";
@@ -30,11 +31,19 @@ import { publicEventsRoutes } from "@/modules/public/events/events.routes";
 import { publicArtistsRoutes } from "@/modules/public/artists/artists.routes";
 import { publicSessionsRoutes } from "@/modules/public/sessions/sessions.routes";
 import { adminSessionsRoutes } from "@/modules/admin/sessions/sessions.routes";
+import { publicRadioRoutes } from "@/modules/public/radio/radio.routes";
+import { adminRadioRoutes } from "@/modules/admin/radio/radio.routes";
 import { publicShippingRoutes } from "@/modules/public/shipping/shipping.routes";
 import { publicOrdersRoutes } from "@/modules/public/orders/orders.routes";
+import { publicLegalRoutes } from "@/modules/public/legal/legal.routes";
 import { adminShippingRoutes } from "@/modules/admin/shipping/shipping.routes";
 import { adminOrdersRoutes } from "@/modules/admin/orders/orders.routes";
 import { adminUploadsRoutes } from "@/modules/admin/uploads/uploads.routes";
+import { adminTicketsRoutes } from "@/modules/admin/tickets/tickets.routes";
+import { publicNewsletterRoutes } from "@/modules/public/newsletter/newsletter.routes";
+import { adminNewsletterRoutes } from "@/modules/admin/newsletter/newsletter.routes";
+import { adminCategoriesRoutes } from "@/modules/admin/categories/categories.routes";
+import { seoRoutes } from "@/modules/public/seo/seo.routes";
 
 export async function buildApp(): Promise<FastifyInstance> {
   // Dejamos que Fastify construya su propia instancia de pino a partir de
@@ -70,17 +79,20 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   // --- Seguridad / plataforma ---
-  // CSP relajada solo en lo que exige el frontend estático: Tailwind por CDN
-  // (script remoto + config inline + estilos inyectados), Google Fonts e
-  // imágenes remotas (posters/productos alojados en cualquier https).
+  // CSP relajada solo en lo que exige el frontend estático: scripts y estilos
+  // inline de las páginas e imágenes remotas (posters/productos
+  // alojados en cualquier https). Tailwind ya no va por CDN: se compila en el build.
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://js.stripe.com"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        fontSrc: ["'self'", "https://fonts.gstatic.com"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://js.stripe.com"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'"],
         imgSrc: ["'self'", "data:", "https:"],
+        // Vídeo del hero (y cualquier otro futuro) servido desde Cloudinary u
+        // otro host https — mismo criterio permisivo que imgSrc.
+        mediaSrc: ["'self'", "https:"],
         connectSrc: ["'self'", "https://api.stripe.com"],
         frameSrc: ["https://js.stripe.com", "https://www.youtube-nocookie.com"],
         // Endurecido: sin plugins/embeds arbitrarios, sin secuestro de <base>, sin
@@ -105,8 +117,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute", redis });
   await app.register(sensible);
   await app.register(jwt, { secret: env.JWT_SECRET });
-  // Subida de imágenes del panel (multipart/form-data). Límite por archivo 10 MB.
-  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 10 } });
+  // Subida de imágenes/audio del panel (multipart/form-data). Límite por archivo 25 MB
+  // (las pistas de audio completas de la radio pesan más que las fotos).
+  await app.register(multipart, { limits: { fileSize: 25 * 1024 * 1024, files: 10 } });
 
   // --- Manejador de errores global ---
   // IMPORTANTE: debe registrarse ANTES de los `app.register(...)` de las rutas.
@@ -128,6 +141,12 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (error.code === "P2025") {
         return reply.code(404).send({ error: "Registro no encontrado" });
       }
+      // Violación de clave foránea: el registro tiene otros que dependen de él.
+      if (error.code === "P2003") {
+        return reply.code(409).send({
+          error: "No se puede eliminar: tiene registros asociados. Cámbialo de estado en su lugar.",
+        });
+      }
     }
     // @fastify/rate-limit y @fastify/jwt lanzan errores con statusCode propio.
     if (typeof (error as { statusCode?: number }).statusCode === "number") {
@@ -146,17 +165,24 @@ export async function buildApp(): Promise<FastifyInstance> {
     prefix: "/",
   });
 
+  // --- SEO: ficha de producto renderizada en servidor, sitemap y robots ---
+  await app.register(seoRoutes);
+
   // --- API pública ---
   await app.register(shopRoutes, { prefix: "/api/shop" });
   await app.register(dropsRoutes, { prefix: "/api/drops" });
+  await app.register(ticketsRoutes, { prefix: "/api/tickets" });
   await app.register(cartRoutes, { prefix: "/api/cart" });
   await app.register(checkoutRoutes, { prefix: "/api/checkout" });
   await app.register(publicBookingsRoutes, { prefix: "/api/bookings" });
   await app.register(publicEventsRoutes, { prefix: "/api/events" });
   await app.register(publicArtistsRoutes, { prefix: "/api/artists" });
   await app.register(publicSessionsRoutes, { prefix: "/api/sessions" });
+  await app.register(publicRadioRoutes, { prefix: "/api/radio" });
   await app.register(publicShippingRoutes, { prefix: "/api/shipping" });
   await app.register(publicOrdersRoutes, { prefix: "/api/orders" });
+  await app.register(publicLegalRoutes, { prefix: "/api/legal" });
+  await app.register(publicNewsletterRoutes, { prefix: "/api/newsletter" });
   await app.register(authRoutes, { prefix: "/api/auth" });
 
   // --- API privada / Panel de Administración ---
@@ -167,9 +193,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(adminBookingsRoutes, { prefix: "/api/admin/bookings" });
   await app.register(adminLogsRoutes, { prefix: "/api/admin/logs" });
   await app.register(adminSessionsRoutes, { prefix: "/api/admin/sessions" });
+  await app.register(adminRadioRoutes, { prefix: "/api/admin/radio" });
   await app.register(adminShippingRoutes, { prefix: "/api/admin/shipping" });
   await app.register(adminOrdersRoutes, { prefix: "/api/admin/orders" });
   await app.register(adminUploadsRoutes, { prefix: "/api/admin/uploads" });
+  await app.register(adminTicketsRoutes, { prefix: "/api/admin/tickets" });
+  await app.register(adminNewsletterRoutes, { prefix: "/api/admin/newsletter" });
+  await app.register(adminCategoriesRoutes, { prefix: "/api/admin/categories" });
 
   app.get("/health", async () => ({ status: "ok" }));
 

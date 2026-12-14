@@ -2,37 +2,21 @@
 <html class="dark" lang="es">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <title>NOT TODAY - Checkout</title>
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Hanken+Grotesk:wght@400;600&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<script src="assets/js/tailwind.config.js"></script>
-<link href="assets/css/site.css?v=2" rel="stylesheet"/>
+<link href="favicon.jpg" rel="icon" type="image/jpeg"/>
+<link href="favicon.jpg" rel="apple-touch-icon"/>
+<link href="manifest.webmanifest" rel="manifest"/>
+<meta content="#131313" name="theme-color"/>
+<link href="assets/css/fonts.css?v=1" rel="stylesheet"/>
+<link href="assets/css/site.css?v=9" rel="stylesheet"/>
+<!-- Tailwind compilado (npm run build:css). Va el último, como hacía el CDN. -->
+<link href="assets/css/tailwind.css?v=1" rel="stylesheet"/>
+<link href="assets/css/redesign.css?v=2" rel="stylesheet"/>
 </head>
 <body class="min-h-screen flex flex-col font-body-md antialiased selection:bg-secondary selection:text-primary-container">
 
-<!-- TopNavBar -->
-<nav class="fixed top-0 w-full z-50 bg-background border-b border-outline-variant/20 flex justify-between items-center px-margin-mobile md:px-margin-desktop py-4">
-    <a href="index.html" class="font-headline-lg text-headline-lg uppercase text-on-surface flex items-center">NOT TODAY</a>
-    <div class="hidden md:flex gap-gutter items-center">
-        <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200 font-label-mono text-label-mono uppercase tracking-widest px-2" href="store.html">Store</a>
-        <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200 font-label-mono text-label-mono uppercase tracking-widest px-2" href="artists.html">Artists</a>
-        <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200 font-label-mono text-label-mono uppercase tracking-widest px-2" href="sessions.html">Sessions</a>
-        <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200 font-label-mono text-label-mono uppercase tracking-widest px-2" href="projects.html">Projects</a>
-        <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200 font-label-mono text-label-mono uppercase tracking-widest px-2" href="booking.html">Booking</a>
-    </div>
-    <div class="flex items-center gap-base">
-        <button data-cart-toggle class="relative p-2 text-on-surface-variant hover:text-secondary transition-colors" aria-label="Abrir carrito">
-            <span class="material-symbols-outlined">shopping_bag</span>
-            <span data-cart-count class="hidden absolute -top-0.5 -right-0.5 bg-secondary-container text-primary-container font-label-mono text-[10px] w-4 h-4 items-center justify-center">0</span>
-        </button>
-    </div>
-</nav>
-
-<main class="flex-grow pt-[100px] pb-stack-lg px-margin-mobile md:px-margin-desktop">
+<main class="flex-grow pt-[140px] pb-28 md:pb-stack-lg px-margin-mobile md:px-margin-desktop">
     <header class="py-stack-lg border-b border-outline-variant/20 mb-stack-lg">
         <a href="store.html" class="font-label-mono text-label-mono text-on-surface-variant hover:text-secondary uppercase tracking-widest inline-flex items-center gap-2 mb-stack-md transition-colors">
             <span class="material-symbols-outlined text-[18px]">arrow_back</span> Seguir comprando
@@ -59,8 +43,40 @@
     <div id="checkout-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
         <!-- Columna izquierda: datos -->
         <form id="checkout-form" class="lg:col-span-7 space-y-stack-lg" novalidate>
-            <!-- Dirección de envío -->
+            <!-- Datos del comprador -->
             <section class="nt-card">
+                <h2 class="font-headline-lg text-headline-lg-mobile text-on-surface uppercase mb-stack-md flex items-center gap-2">
+                    <span class="material-symbols-outlined text-secondary">person</span> Tus datos
+                </h2>
+                <div class="space-y-stack-md">
+                    <div><label class="nt-label" for="checkout-email">Email</label>
+                        <input type="email" id="checkout-email" class="nt-input" placeholder="tu@email.com" required autocomplete="email" aria-describedby="checkout-privacy"/>
+                        <p id="checkout-privacy" class="font-body-md text-[12px] text-on-surface-variant leading-snug mt-2">Usamos tus datos para gestionar el pedido, el envío y la factura, y guardamos el email en cuanto lo escribes por si la compra se queda a medias (te lo recordaremos una sola vez). Responsable: <span data-legal="name">NOT TODAY</span>. Puedes acceder, rectificar o suprimir tus datos y más, según la <a href="privacy.html" target="_blank" rel="noopener" class="underline text-secondary">política de privacidad</a>.</p></div>
+                    <div><label class="nt-label" for="ship-country">País</label>
+                        <select id="ship-country" class="nt-input" required autocomplete="country"></select></div>
+                    <label class="flex items-center gap-2 font-label-mono text-[12px] text-on-surface-variant uppercase cursor-pointer">
+                        <input type="checkbox" id="want-invoice" class="bg-transparent border-outline-variant text-secondary focus:ring-0"/> Necesito factura a nombre de empresa / autónomo
+                    </label>
+                    <div id="invoice-fields" class="hidden grid grid-cols-1 md:grid-cols-2 gap-stack-md">
+                        <div><label class="nt-label" for="bill-name">Razón social / nombre</label>
+                            <input type="text" id="bill-name" class="nt-input" autocomplete="organization"/></div>
+                        <div><label class="nt-label" for="bill-taxid">NIF / CIF / VAT</label>
+                            <input type="text" id="bill-taxid" class="nt-input font-label-mono" autocomplete="off"/></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Asistentes (solo si el pedido lleva entradas nominativas) -->
+            <section class="nt-card hidden" id="attendees-section">
+                <h2 class="font-headline-lg text-headline-lg-mobile text-on-surface uppercase mb-stack-sm flex items-center gap-2">
+                    <span class="material-symbols-outlined text-secondary">badge</span> Asistentes
+                </h2>
+                <p class="font-label-mono text-[12px] text-on-surface-variant uppercase mb-stack-md">Entradas nominativas: nombre, apellidos y DNI (o NIE/pasaporte) de cada persona. En la puerta se comprueba con su documento.</p>
+                <div id="attendees-fields" class="space-y-stack-md"></div>
+            </section>
+
+            <!-- Dirección de envío (solo si el pedido lleva productos físicos) -->
+            <section class="nt-card" id="ship-section">
                 <h2 class="font-headline-lg text-headline-lg-mobile text-on-surface uppercase mb-stack-md flex items-center gap-2">
                     <span class="material-symbols-outlined text-secondary">local_shipping</span> Dirección de envío
                 </h2>
@@ -75,14 +91,8 @@
                         <div><label class="nt-label" for="ship-postal">Código postal</label>
                             <input type="text" id="ship-postal" class="nt-input" required autocomplete="postal-code"/></div>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
-                        <div><label class="nt-label" for="ship-country">País</label>
-                            <input type="text" id="ship-country" class="nt-input" value="España" required autocomplete="country-name"/></div>
-                        <div><label class="nt-label" for="ship-phone">Teléfono (opcional)</label>
-                            <input type="tel" id="ship-phone" class="nt-input" autocomplete="tel"/></div>
-                    </div>
-                    <div><label class="nt-label" for="checkout-email">Email</label>
-                        <input type="email" id="checkout-email" class="nt-input" placeholder="tu@email.com" required autocomplete="email"/></div>
+                    <div><label class="nt-label" for="ship-phone">Teléfono (opcional)</label>
+                        <input type="tel" id="ship-phone" class="nt-input" autocomplete="tel"/></div>
                 </div>
             </section>
 
@@ -94,8 +104,8 @@
                 <div id="payment-methods" class="grid grid-cols-1 sm:grid-cols-3 gap-stack-md"></div>
             </section>
 
-            <!-- Método de envío -->
-            <section class="nt-card">
+            <!-- Método de envío (depende del país y del peso del pedido) -->
+            <section class="nt-card" id="shipping-section">
                 <h2 class="font-headline-lg text-headline-lg-mobile text-on-surface uppercase mb-stack-md flex items-center gap-2">
                     <span class="material-symbols-outlined text-secondary">inventory_2</span> Método de envío
                 </h2>
@@ -109,6 +119,17 @@
                 <h2 class="font-headline-lg text-headline-lg-mobile text-on-surface uppercase mb-stack-md">Tu pedido</h2>
                 <div id="order-items" class="space-y-stack-sm mb-stack-md"></div>
                 <div id="order-totals" class="border-t border-outline-variant/30 pt-stack-md"></div>
+                <!-- Información precontractual (LGDCU art. 97 y 98, LSSI art. 27) -->
+                <div class="border-t border-outline-variant/30 mt-stack-md pt-stack-md space-y-1.5 font-body-md text-[12px] text-on-surface-variant leading-snug">
+                    <p><strong class="text-on-surface">Vendedor:</strong> <span data-legal="name">[razón social / nombre]</span> · NIF <span data-legal="taxId">[NIF]</span> · <a href="aviso-legal.html" target="_blank" rel="noopener" class="underline">datos completos</a></p>
+                    <p><strong class="text-on-surface">Entrega:</strong> en el plazo del método de envío elegido y como máximo en 30 días. Las entradas llegan por email al confirmarse el pago.</p>
+                    <p><strong class="text-on-surface">Desistimiento:</strong> 14 días naturales desde que recibes el pedido, sin dar explicaciones. Las entradas para un evento con fecha no admiten desistimiento.</p>
+                    <p><strong class="text-on-surface">Garantía:</strong> 3 años en todos los productos. <a href="devoluciones.html" target="_blank" rel="noopener" class="underline">Devoluciones y garantía</a></p>
+                </div>
+                <label class="flex items-start gap-2 mt-stack-md font-body-md text-[13px] text-on-surface-variant leading-snug cursor-pointer">
+                    <input type="checkbox" id="accept-terms" form="checkout-form" required class="mt-0.5 bg-transparent border-outline-variant text-secondary focus:ring-0"/>
+                    <span>He leído y acepto las <a href="terms.html" target="_blank" rel="noopener" class="underline text-secondary">Condiciones de compra</a>.</span>
+                </label>
                 <button type="submit" form="checkout-form" id="pay-btn" class="btn-primary mt-stack-md">Pagar</button>
                 <p class="font-label-mono text-[10px] text-on-surface-variant uppercase tracking-wide mt-stack-sm text-center">Pago seguro · No almacenamos datos de tarjeta</p>
             </div>
@@ -138,56 +159,11 @@
     </div>
 </main>
 
-<!-- Footer -->
-<footer class="bg-surface-container-lowest border-t-2 border-on-surface w-full grid grid-cols-1 md:grid-cols-12 gap-gutter px-margin-mobile md:px-margin-desktop py-stack-lg relative z-10">
-    <div class="md:col-span-4 flex flex-col justify-between">
-        <div class="font-headline-lg text-headline-lg text-on-surface uppercase">NOT TODAY</div>
-        <div class="font-label-mono text-label-mono text-on-surface-variant mt-stack-md max-w-xs">
-            Colectivo independiente. Música, moda e imagen creadas desde cero.
-        </div>
-    </div>
-    <div class="md:col-span-4 flex flex-col gap-base mt-stack-md md:mt-0">
-        <h4 class="font-label-mono text-label-mono text-on-surface uppercase mb-2">Connect</h4>
-        <a class="font-body-md text-body-md uppercase text-on-surface-variant hover:text-secondary transition-colors w-fit" href="https://www.instagram.com/nottoday.nty/" target="_blank" rel="noopener noreferrer">Instagram</a>
-        <a class="font-body-md text-body-md uppercase text-on-surface-variant hover:text-secondary transition-colors w-fit" href="#">SoundCloud</a>
-        <a class="font-body-md text-body-md uppercase text-on-surface-variant hover:text-secondary transition-colors w-fit" href="#">Spotify</a>
-    </div>
-    <div class="md:col-span-4 flex flex-col justify-between items-start md:items-end mt-stack-md md:mt-0">
-        <div class="flex flex-col gap-base items-start md:items-end">
-            <h4 class="font-label-mono text-label-mono text-on-surface uppercase mb-2">Legal</h4>
-            <a class="font-body-md text-body-md uppercase text-on-surface-variant hover:text-secondary transition-colors w-fit" href="track.html">Seguimiento</a>
-            <a class="font-body-md text-body-md uppercase text-on-surface-variant hover:text-secondary transition-colors w-fit" href="terms.html">Terms</a>
-            <a class="font-body-md text-body-md uppercase text-on-surface-variant hover:text-secondary transition-colors w-fit" href="privacy.html">Privacy</a>
-        </div>
-        <div class="font-label-mono text-[10px] text-on-surface-variant mt-stack-lg uppercase tracking-widest text-left md:text-right">
-            © 2026 NOT TODAY COLLECTIVE. ALL RIGHTS RESERVED.
-        </div>
-    </div>
-</footer>
-
-<!-- BottomNavBar (móvil) -->
-<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-16 md:hidden bg-background/95 backdrop-blur-md border-t border-outline-variant/30">
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-all w-full h-full" href="sessions.html">
-        <span class="material-symbols-outlined">play_circle</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Listen</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-secondary scale-110 hover:bg-surface-container-high transition-all w-full h-full relative" href="store.html">
-        <span class="absolute top-0 w-8 h-0.5 bg-secondary"></span>
-        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">shopping_cart</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1 font-bold">Shop</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-all w-full h-full" href="projects.html">
-        <span class="material-symbols-outlined">grid_view</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Work</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-all w-full h-full" href="booking.html">
-        <span class="material-symbols-outlined">mail</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Book</span>
-    </a>
-</nav>
-
-<script src="assets/js/api.js"></script>
-<script src="assets/js/cart.js"></script>
-<script src="assets/js/checkout.js"></script>
+<script src="assets/js/api.js?v=2"></script>
+<script src="assets/js/chrome.js?v=2"></script>
+<script>NTChrome.mount({ active: "checkout", showFooter: false });</script>
+<script src="assets/js/cart.js?v=2"></script>
+<script src="assets/js/checkout.js?v=2"></script>
+<script src="assets/js/redesign.js?v=2"></script>
 </body>
 </html>

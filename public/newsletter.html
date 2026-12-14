@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html class="dark scroll-smooth" lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+<title>NOT TODAY COLLECTIVE - Newsletter</title>
+<link href="favicon.jpg" rel="icon" type="image/jpeg"/>
+<link href="favicon.jpg" rel="apple-touch-icon"/>
+<link href="manifest.webmanifest" rel="manifest"/>
+<meta content="#131313" name="theme-color"/>
+<link href="assets/css/fonts.css?v=1" rel="stylesheet"/>
+<link href="assets/css/site.css?v=9" rel="stylesheet"/>
+<!-- Tailwind compilado (npm run build:css). Va el último, como hacía el CDN. -->
+<link href="assets/css/tailwind.css?v=1" rel="stylesheet"/>
+<link href="assets/css/redesign.css?v=2" rel="stylesheet"/>
+<!-- NTY Notes: portada tipo revista, banda de suscripción, archivo y lectura. -->
+<style>
+.nl{--o:#ff8a00;--ink:#ece9e8;--mut:#a9a4a2;--bg:#131313;--bg2:#1c1b1b;color:var(--ink)}
+.nl-wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+.nl [hidden]{display:none!important}
+.nl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.nl h1,.nl h2,.nl h3{font-family:"Nexa",sans-serif;font-weight:700;margin:0;text-transform:none;letter-spacing:-.02em}
+.nl-mast{padding-top:clamp(96px,12vw,140px);border-bottom:1px solid #2c2a2a}
+.nl-mast-top{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap;font-size:14px;color:var(--mut);padding-bottom:14px;border-bottom:3px solid var(--ink)}
+.nl-logo{font-size:clamp(72px,17vw,232px)!important;line-height:1!important;margin:clamp(20px,3vw,36px) 0 0!important;letter-spacing:-.04em!important;display:flex;align-items:baseline;gap:.12em;flex-wrap:wrap}
+.nl-logo span{font-family:"Nexa",sans-serif;font-weight:300;color:var(--o);font-size:.36em;letter-spacing:-.02em;line-height:1}
+.nl-mast-dek{max-width:60ch;font-size:clamp(17px,1.6vw,20px);line-height:1.5;color:#cfcac8;margin:clamp(16px,2vw,24px) 0 24px}
+.nl-sections{display:flex;gap:6px 22px;flex-wrap:wrap;padding:14px 0 16px;border-top:1px solid #2c2a2a;font-weight:600;font-size:15px}
+.nl-sections span:first-child{color:var(--o)}
+.nl-cover{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;padding-top:clamp(32px,5vw,64px);padding-bottom:clamp(40px,6vw,80px)}
+.nl-kicker{font-weight:700;font-size:14px;color:var(--o);margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap}
+.nl-kicker span{color:var(--mut);font-weight:500}
+.nl-cover h2{font-size:clamp(40px,5.2vw,80px)!important;line-height:1.02!important;text-wrap:balance}
+.nl-cover p{font-size:clamp(17px,1.5vw,20px);line-height:1.5;color:#cfcac8;margin:18px 0 26px;max-width:46ch}
+.nl-read{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);font-weight:700;padding:14px 22px;min-height:48px;text-decoration:none}
+.nl-read:hover{background:var(--o)}
+.nl-art{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--bg2);display:block}
+.nl-art img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+a:hover .nl-art img{transform:scale(1.03)}
+.nl-art.poster{display:grid;place-items:end start;padding:5%}
+.nl-art.poster b{font:700 clamp(80px,14vw,200px)/1 "Nexa",sans-serif;letter-spacing:-.05em}
+.nl-art.poster i{position:absolute;top:5%;left:5%;font-style:normal;font-weight:700;font-size:14px}
+.nl-art.c0{background:var(--o);color:#131313}.nl-art.c1{background:#ece9e8;color:#131313}.nl-art.c2{background:#2a2929;color:var(--o)}
+.nl-art .tag{position:absolute;left:0;bottom:0;background:var(--o);color:#131313;font-weight:700;font-size:13px;padding:6px 10px}
+.nl-band{background:var(--o);color:#131313}
+.nl-band-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:center;padding-top:clamp(36px,5vw,60px);padding-bottom:clamp(36px,5vw,60px)}
+.nl-band-h{font-size:clamp(32px,4.2vw,56px)!important;line-height:1.05!important;color:#131313}
+.nl-band-p{font-size:17px;line-height:1.5;margin:12px 0 0;max-width:42ch}
+.nl-form{display:flex;gap:0;background:#131313;padding:4px}
+.nl-form input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#ece9e8;font-size:16px;padding:14px}
+.nl-form input::placeholder{color:#8d8886}
+.nl-form button{background:#ece9e8;color:#131313;border:0;font-weight:700;padding:0 22px;min-height:48px;cursor:pointer}
+.nl-form button:hover{background:#fff}
+.nl-form:focus-within{outline:3px solid #131313;outline-offset:3px}
+.nl-consent{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;line-height:1.45;cursor:pointer}
+.nl-consent input{width:18px;height:18px;margin-top:1px;accent-color:#131313;flex:none}
+.nl-consent a{color:#131313;text-decoration:underline}
+.nl-done{background:#131313;color:#ece9e8;padding:18px 20px;font-size:17px}
+.nl-done b{color:var(--o)}
+.nl-archive{padding-top:clamp(40px,6vw,80px);padding-bottom:clamp(60px,8vw,120px)}
+.nl-sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:24px}
+.nl-sec-head h2{font-size:clamp(28px,3.4vw,44px)!important}
+.nl-sec-head span{color:var(--mut);font-size:14px}
+.nl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:32px 24px}
+.nl-card{text-decoration:none;color:inherit;display:block}
+.nl-card .nl-art{aspect-ratio:3/2}
+.nl-card .nl-art.poster b{font-size:clamp(72px,8vw,120px)}
+.nl-card .meta{display:flex;gap:10px;font-size:13px;color:var(--mut);margin:14px 0 6px}
+.nl-card .meta b{color:var(--o)}
+.nl-card h3{font-size:24px!important;line-height:1.1!important;text-wrap:balance}
+.nl-card p{margin:8px 0 0;color:#bdb8b6;font-size:15px;line-height:1.5}
+.nl-card:hover h3{color:var(--o)}
+.nl-demo{font-size:13px;color:var(--mut);margin-top:18px}
+/* lectura */
+.nl-i-head{padding-top:clamp(96px,12vw,140px)}
+.nl-back{display:inline-flex;gap:8px;align-items:center;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;min-height:44px}
+.nl-back:hover{color:var(--o)}
+.nl-i-head h1{font-size:clamp(42px,7vw,104px)!important;line-height:1.02!important;margin:6px 0 0!important;max-width:16ch;text-wrap:balance}
+.nl-i-dek{font-size:clamp(19px,1.9vw,24px);line-height:1.45;color:#cfcac8;max-width:44ch;margin:22px 0 28px}
+.nl-i-by{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);border-top:1px solid #2c2a2a;padding:14px 0 30px}
+.nl-i-by b{color:var(--ink)}
+.nl-i-art{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+.nl-i-art .nl-art{aspect-ratio:16/8}
+.nl-i-body{max-width:720px;margin:0 auto;padding:clamp(36px,5vw,64px) clamp(16px,4vw,24px) 0}
+.nt-prose{font-family:"TT Firs Neue",sans-serif;font-size:19px;line-height:1.7;color:#d6d2d0}
+.nt-prose>p:first-child::first-letter{float:left;font:700 3.4em/1 "Nexa",sans-serif;color:var(--o);margin:.02em .12em 0 0}
+.nt-prose p{margin:0 0 1.1em}
+.nt-prose h2{margin:1.8em 0 .6em;padding-top:.6em;border-top:3px solid var(--o);font-family:"Nexa",sans-serif;font-size:30px;line-height:1.05;color:var(--ink);text-transform:none}
+.nt-prose ul{margin:0 0 1.1em;padding-left:1.2em;list-style:square}
+.nt-prose li{margin:0 0 .4em}.nt-prose li::marker{color:var(--o)}
+.nt-prose strong{color:var(--ink)}
+.nt-prose blockquote{margin:1.4em 0;font:700 clamp(26px,3vw,34px)/1.1 "Nexa",sans-serif;color:var(--o)}
+.nt-prose a{color:var(--o);text-underline-offset:3px}
+.nl-cta{display:inline-flex;margin-top:10px;background:var(--o);color:#131313;font-weight:700;padding:14px 22px;min-height:48px;align-items:center;text-decoration:none}
+.nl-more{padding-top:clamp(56px,7vw,96px)}
+.nl-i-band{margin-top:clamp(56px,7vw,96px)}
+@media(max-width:820px){.nl-cover,.nl-band-in{grid-template-columns:minmax(0,1fr)}.nl-cover .nl-art{order:-1}}
+@media(prefers-reduced-motion:reduce){.nl-art img{transition:none}}
+</style>
+</head>
+<body class="antialiased min-h-screen pb-28 md:pb-0">
+
+<main class="nl">
+  <!-- Portada: cabecera de revista, número destacado, suscripción y archivo -->
+  <div id="nl-home">
+    <header class="nl-mast">
+      <div class="nl-wrap nl-mast-in">
+        <div class="nl-mast-top"><span>Newsletter de NOT TODAY</span><span id="nl-mast-issue"></span></div>
+        <h1 class="nl-logo">NTY<span>Notes</span></h1>
+        <p class="nl-mast-dek">Lo que pasa dentro del colectivo: fechas, sessions, gente y lo que viene. En la web y en tu correo, cada dos semanas.</p>
+        <nav class="nl-sections" aria-label="Secciones">
+          <span>Fechas</span><span>Sessions</span><span>Entrevistas</span><span>Lanzamientos</span><span>Detrás de la escena</span>
+        </nav>
+      </div>
+    </header>
+
+    <section class="nl-wrap nl-cover" id="nl-cover" hidden></section>
+
+    <section class="nl-band" id="suscribirse">
+      <div class="nl-wrap nl-band-in">
+        <div>
+          <h2 class="nl-band-h">Recíbela antes que nadie.</h2>
+          <p class="nl-band-p">Un correo cada dos semanas. Fechas y lanzamientos antes de anunciarse. Baja en un clic.</p>
+        </div>
+        <div>
+          <div id="newsletter-form-wrap">
+            <form class="nl-form" id="nl-form" novalidate>
+              <label class="nl-sr" for="newsletter-email">Tu email</label>
+              <input id="newsletter-email" type="email" autocomplete="email" placeholder="tu@email.com">
+              <button id="newsletter-submit" type="submit">Suscribirme</button>
+            </form>
+            <label class="nl-consent"><input id="newsletter-consent" type="checkbox"> <span>Acepto recibir la newsletter de NOT TODAY y la <a href="privacy.html">política de privacidad</a>.</span></label>
+          </div>
+          <div id="newsletter-success" class="nl-done" hidden><b>Dentro.</b> Ya estás en la lista.</div>
+          <div id="newsletter-unsubscribed" class="nl-done" hidden><b id="newsletter-unsubscribed-title">Baja confirmada.</b> <span id="newsletter-unsubscribed-detail">No volverás a recibir la newsletter.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="nl-wrap nl-archive" id="nl-archive" hidden>
+      <div class="nl-sec-head"><h2>Números anteriores</h2><span id="nl-archive-count"></span></div>
+      <div class="nl-grid" id="nl-archive-list"></div>
+    </section>
+  </div>
+
+  <!-- Lectura de un número -->
+  <article id="nl-issue" hidden></article>
+</main>
+
+<script src="assets/js/api.js?v=2"></script>
+<script src="assets/js/chrome.js?v=2"></script>
+<script>NTChrome.mount({ active: "newsletter" });</script>
+<script src="assets/js/cart.js?v=2"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => ntEscapeHtml(v == null ? "" : String(v));
+  const fmt = (iso) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+  const no = (n) => "Nº " + String(n).padStart(2, "0");
+  const url = (id) => location.pathname.split("/").pop() + "?numero=" + encodeURIComponent(id);
+  const art = (i, tag) => i.imageUrl
+    ? `<span class="nl-art"><img src="${esc(i.imageUrl)}" alt="" loading="lazy">${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</span>`
+    : `<span class="nl-art poster c${i.number % 3}"><i>NTY Notes</i><b>${String(i.number).padStart(2, "0")}</b></span>`;
+  const card = (i) => `<a class="nl-card" href="${url(i.id)}" data-issue="${esc(i.id)}">${art(i)}
+      <span class="meta"><b>${no(i.number)}</b><span>${esc(fmt(i.publishedAt))}</span></span>
+      <h3>${esc(i.heading)}</h3><p>${esc(i.preheader || i.subject)}</p></a>`;
+  let issues = [];
+  const issuesReady = ntApi("/newsletter/issues").then((r) => { issues = r.issues || []; renderHome(); }).catch(() => {});
+
+  // ------- Alta con consentimiento explícito y baja por enlace -------
+  const show = (el) => { $("newsletter-form-wrap").hidden = true; el.hidden = false; };
+  $("nl-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("newsletter-email").value.trim();
+    if (!/.+@.+\..+/.test(email)) return ntToast("Revisa el email", true);
+    if (!$("newsletter-consent").checked) return ntToast("Acepta la política de privacidad", true);
+    $("newsletter-submit").disabled = true;
+    try {
+      await ntApi("/newsletter/subscribe", { method: "POST", body: JSON.stringify({ email, consent: true, source: "newsletter" }) });
+      show($("newsletter-success"));
+    } catch (err) { ntToast(err.status === 429 ? "Demasiados intentos, espera un minuto" : err.message, true); }
+    finally { $("newsletter-submit").disabled = false; }
+  });
+  const token = new URLSearchParams(location.search).get("baja");
+  if (token) ntApi("/newsletter/unsubscribe", { method: "POST", body: JSON.stringify({ token }) })
+    .then(() => show($("newsletter-unsubscribed")))
+    .catch(() => { $("newsletter-unsubscribed-title").textContent = "Enlace no válido."; $("newsletter-unsubscribed-detail").textContent = "Escríbenos y te damos de baja a mano."; show($("newsletter-unsubscribed")); });
+
+  // ------- Portada y archivo -------
+  function renderHome() {
+    if (!issues.length) return;
+    const [last, ...rest] = issues;
+    $("nl-mast-issue").textContent = `${no(last.number)} · ${fmt(last.publishedAt)}`;
+    const c = $("nl-cover"); c.hidden = false;
+    c.innerHTML = `<a href="${url(last.id)}" data-issue="${esc(last.id)}" aria-hidden="true" tabindex="-1">${art(last)}</a>
+      <div><div class="nl-kicker">Último número <span>${no(last.number)} · ${esc(fmt(last.publishedAt))}</span></div>
+      <h2>${esc(last.heading)}</h2><p>${esc(last.preheader || last.subject)}</p>
+      <a class="nl-read" href="${url(last.id)}" data-issue="${esc(last.id)}">Leer el número <span aria-hidden="true">→</span></a></div>`;
+    if (rest.length) {
+      $("nl-archive").hidden = false;
+      $("nl-archive-count").textContent = `${rest.length} número${rest.length === 1 ? "" : "s"}`;
+      $("nl-archive-list").innerHTML = rest.map(card).join("");
+    }
+  }
+
+  // ------- Lectura de un número -------
+  async function showIssue(id) {
+    const a = $("nl-issue");
+    a.innerHTML = `<div class="nl-wrap nl-i-head"><div class="nt-skeleton" style="height:420px"></div></div>`;
+    try {
+      await issuesReady;
+      const { issue: i } = await ntApi(`/newsletter/issues/${encodeURIComponent(id)}`);
+      document.title = `${i.heading} · Newsletter · NOT TODAY`;
+      const more = issues.filter((x) => x.id !== i.id).slice(0, 3);
+      a.innerHTML = `<div class="nl-wrap nl-i-head">
+          <a class="nl-back" href="${location.pathname.split("/").pop()}" data-home>← NTY Notes</a>
+          <div class="nl-kicker" style="margin-top:18px">${no(i.number)} <span>${esc(fmt(i.publishedAt))}</span></div>
+          <h1>${esc(i.heading)}</h1>
+          ${i.preheader ? `<p class="nl-i-dek">${esc(i.preheader)}</p>` : ""}
+          <div class="nl-i-by"><span>Por <b>NOT TODAY</b></span><span>${esc(i.subject)}</span></div></div>
+        <div class="nl-i-art">${art(i)}</div>
+        <div class="nl-i-body"><div class="nt-prose">${i.bodyHtml}</div>
+          ${i.ctaLabel && i.ctaUrl ? `<a class="nl-cta" href="${esc(i.ctaUrl)}">${esc(i.ctaLabel)}</a>` : ""}</div>
+        <section class="nl-band nl-i-band"><div class="nl-wrap nl-band-in"><div><h2 class="nl-band-h">¿Te la mandamos al correo?</h2>
+          <p class="nl-band-p">Un correo cada dos semanas. Baja en un clic.</p></div>
+          <div><a class="nl-read" style="background:#131313;color:#ece9e8" href="${location.pathname.split("/").pop()}#suscribirse" data-home>Suscribirme</a></div></div></section>
+        ${more.length ? `<section class="nl-wrap nl-more nl-archive"><div class="nl-sec-head"><h2>Sigue leyendo</h2></div><div class="nl-grid">${more.map(card).join("")}</div></section>` : ""}`;
+    } catch (err) {
+      a.innerHTML = `<div class="nl-wrap nl-i-head"><a class="nl-back" href="${location.pathname.split("/").pop()}" data-home>← NTY Notes</a>
+        <p class="nl-i-dek">${err.status === 404 ? "Este número ya no está publicado." : esc(err.message)}</p></div>`;
+    }
+  }
+
+  const defaultTitle = document.title;
+  function route() {
+    const id = new URLSearchParams(location.search).get("numero");
+    $("nl-home").hidden = !!id; $("nl-issue").hidden = !id;
+    if (id) { scrollTo(0, 0); showIssue(id); }
+    else { document.title = defaultTitle; if (location.hash === "#suscribirse") { $("suscribirse").scrollIntoView(); $("newsletter-email").focus(); } else scrollTo(0, 0); }
+  }
+  route();
+}
+</script>
+<script src="assets/js/redesign.js?v=2"></script>
+</body>
+</html>

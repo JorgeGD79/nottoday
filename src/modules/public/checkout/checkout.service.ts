@@ -1,11 +1,23 @@
-import { Prisma, CartStatus, OrderStatus } from "@prisma/client";
+import { Prisma, CartStatus, OrderStatus, ProductStatus, ProductType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/config/env";
 import { AppError } from "@/utils/AppError";
-import { validateAndPriceDiscount } from "@/services/discount.service";
+import { quoteCart } from "@/services/pricing.service";
+import { assignInvoiceNumber } from "@/services/invoice.service";
+import { checkLowStock, notifyRestock } from "@/services/stock-alerts.service";
+import { variantLabel } from "@/utils/slug";
 import { assertDropPurchasable } from "@/services/drop.service";
 import { createPaymentIntent, toStripeAmount } from "@/services/stripe.service";
 import { invalidateCatalogCache } from "@/services/cache.service";
+import {
+  assertDocumentsFreeForEvent,
+  assertTicketLimitForEmail,
+  assertTicketQuantity,
+  attendeesFor,
+  issueTicketsForOrder,
+  ticketRulesSelect,
+} from "@/services/ticket.service";
+import { notifyOrder } from "@/services/order-notifications.service";
 import { CheckoutInput } from "./checkout.schema";
 
 interface LockedVariantRow {
@@ -30,14 +42,20 @@ interface LockedVariantRow {
  *   3. Las filas se bloquean siempre en el mismo orden (ID ascendente) entre
  *      todas las transacciones, para eliminar la posibilidad de deadlocks
  *      cruzados entre dos checkouts con carritos que comparten variantes.
- *   4. El descuento se revalida dentro de la misma transacción con los datos
- *      reales del carrito, nunca confiando en lo que ya se validó al añadirlo.
+ *   4. El importe se calcula con el motor de precios (pricing.service) dentro
+ *      de la misma transacción: IVA, cupón revalidado en caliente y envío
+ *      según país y peso. Nunca se confía en lo que calculó el frontend.
  */
 export async function checkout(input: CheckoutInput) {
   const cart = await prisma.cart.findUnique({
     where: { id: input.cartId },
     include: {
-      items: { include: { product: { include: { dropMeta: true } }, productVariant: true } },
+      items: {
+        include: {
+          product: { include: { dropMeta: true, event: { select: ticketRulesSelect } } },
+          productVariant: true,
+        },
+      },
       discountCode: true,
     },
   });
@@ -46,40 +64,37 @@ export async function checkout(input: CheckoutInput) {
   if (cart.items.length === 0) throw new AppError("El carrito está vacío", 422);
   if (cart.status === CartStatus.CONVERTIDO) throw AppError.conflict("Este carrito ya fue procesado");
 
-  // Gate autoritativo: ningún item puede ser un drop cerrado, aunque se haya
-  // saltado el frontend y el add-to-cart. Se comprueba antes de tocar stock.
+  // Gate autoritativo: ningún item puede ser un drop cerrado, un producto en
+  // BORRADOR ni una variante retirada, aunque se haya saltado el frontend y el
+  // add-to-cart (o el producto se retirara después de añadirlo).
   for (const item of cart.items) {
     assertDropPurchasable(item.product);
+    if (item.product.status === ProductStatus.BORRADOR) {
+      throw new AppError(`"${item.product.name}" ya no está a la venta`, 422);
+    }
+    if (!item.productVariant.active) {
+      throw new AppError(`"${item.product.name}" (${variantLabel(item.productVariant)}) ya no está a la venta`, 422);
+    }
   }
 
-  const subtotal = cart.items.reduce(
-    (sum, item) => sum + Number(item.product.price) * item.quantity,
-    0
-  );
-
-  // El método de envío lo define el admin; si lo desactivó, no se puede comprar con él.
-  const shippingMethod = await prisma.shippingMethod.findUnique({
-    where: { id: input.shippingMethodId },
-  });
-  if (!shippingMethod || !shippingMethod.active) {
-    throw new AppError("El método de envío seleccionado no está disponible", 422);
+  // Entradas: tope por pedido y, si son nominativas, nombre y DNI por unidad.
+  const attendees = new Map<string, { names: string[]; documents: string[] }>();
+  for (const item of cart.items) {
+    const event = item.product.event;
+    if (!event) continue;
+    assertTicketQuantity(event, item.quantity);
+    attendees.set(item.productVariantId, attendeesFor(event, item.quantity, input.attendees?.[item.productVariantId]));
   }
+
+  const requiresShipping = cart.items.some((i) => i.product.productType !== ProductType.TICKET_EVENTO);
+  if (requiresShipping && !input.shippingAddress) {
+    throw new AppError("Indica la dirección de envío", 422);
+  }
+  const country = input.shippingAddress?.country ?? input.billingCountry ?? null;
 
   const result = await prisma.$transaction(async (tx) => {
     // --- 1. Row locking: bloqueamos todas las variantes implicadas, en orden estable ---
-    const variantIds = [...new Set(cart.items.map((i) => i.productVariantId))].sort();
-
-    const lockedVariants = new Map<string, LockedVariantRow>();
-    for (const variantId of variantIds) {
-      const rows = await tx.$queryRaw<LockedVariantRow[]>`
-        SELECT id, "stockAvailable", "stockReserved", size
-        FROM "ProductVariant"
-        WHERE id = ${variantId}
-        FOR UPDATE
-      `;
-      if (rows.length === 0) throw AppError.notFound("Variante de producto");
-      lockedVariants.set(variantId, rows[0]);
-    }
+    const lockedVariants = await lockVariants(tx, cart.items.map((i) => i.productVariantId));
 
     // --- 2. Verificación de stock real, ya con el lock en mano ---
     for (const item of cart.items) {
@@ -87,24 +102,26 @@ export async function checkout(input: CheckoutInput) {
       const available = variant.stockAvailable - variant.stockReserved;
       if (available < item.quantity) {
         throw new AppError(
-          `Sin stock suficiente para la talla ${variant.size} (disponible: ${available})`,
+          `Sin stock suficiente para ${item.product.name} (${variantLabel(item.productVariant)}): disponible ${available}`,
           409
         );
       }
     }
 
-    // --- 3. Descuento (si el carrito tiene uno aplicado), revalidado en caliente ---
-    let discountAmount = 0;
-    let discountId: string | null = null;
-    let freeShipping = false;
-    if (cart.discountCode) {
-      const evaluation = await validateAndPriceDiscount(cart.discountCode.code, subtotal, tx);
-      discountAmount = evaluation.discountAmount;
-      discountId = evaluation.discountId;
-      freeShipping = evaluation.freeShipping;
+    // --- 2b. Límite de entradas por email y, en nominativas, un DNI por evento
+    //         (con la variante ya bloqueada: compras simultáneas van en serie) ---
+    for (const item of cart.items) {
+      if (!item.product.event) continue;
+      await assertTicketLimitForEmail(tx, item.product.event, input.email, item.quantity);
+      await assertDocumentsFreeForEvent(tx, item.product.event, attendees.get(item.productVariantId)?.documents ?? []);
     }
-    const shippingCost = freeShipping ? 0 : Number(shippingMethod.price);
-    const total = Math.max(subtotal - discountAmount, 0) + shippingCost;
+
+    // --- 3. Precio definitivo: IVA, cupón (revalidado en caliente) y envío por país/peso ---
+    const quote = await quoteCart(tx, cart, {
+      country,
+      shippingMethodId: input.shippingMethodId,
+      strict: true,
+    });
 
     // --- 4. Reserva stock (no lo descuenta todavía) y crea el pedido + sus líneas ---
     // Incrementamos stockReserved en vez de descontar stockAvailable: la unidad
@@ -118,31 +135,42 @@ export async function checkout(input: CheckoutInput) {
       });
     }
 
+    const address = input.shippingAddress;
     const order = await tx.order.create({
       data: {
         email: input.email,
-        subtotal,
-        discountAmount,
-        total,
-        discountCodeId: discountId,
+        subtotal: quote.subtotal,
+        discountAmount: quote.discount?.amount ?? 0,
+        total: quote.total,
+        discountCodeId: quote.discountId,
         status: OrderStatus.PENDIENTE,
+        taxAmount: quote.taxAmount,
+        taxExempt: quote.taxExempt,
+        shippingTaxRate: quote.shippingTaxRate,
+        billingName: input.billing?.name || null,
+        billingTaxId: input.billing?.taxId || null,
         // Snapshot del envío: si el admin luego edita o borra el método,
         // el pedido conserva el nombre y el coste que realmente se cobraron.
-        shippingMethodId: shippingMethod.id,
-        shippingMethodName: shippingMethod.name,
-        shippingCost,
-        shippingName: input.shippingAddress.name,
-        shippingAddress: input.shippingAddress.address,
-        shippingCity: input.shippingAddress.city,
-        shippingPostalCode: input.shippingAddress.postalCode,
-        shippingCountry: input.shippingAddress.country,
-        shippingPhone: input.shippingAddress.phone,
+        shippingMethodId: quote.shippingMethod?.id ?? null,
+        shippingMethodName: quote.shippingMethod?.name ?? null,
+        shippingCost: quote.shippingCost,
+        shippingName: address?.name,
+        shippingAddress: address?.address,
+        shippingCity: address?.city,
+        shippingPostalCode: address?.postalCode,
+        shippingCountry: country,
+        shippingPhone: address?.phone,
         items: {
-          create: cart.items.map((item) => ({
-            productId: item.productId,
-            productVariantId: item.productVariantId,
-            quantity: item.quantity,
-            unitPrice: item.product.price,
+          create: quote.lines.map((line) => ({
+            productId: line.productId,
+            productVariantId: line.productVariantId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            taxRate: line.taxRate,
+            discountAmount: line.discountAmount,
+            variantLabel: line.variantLabel,
+            attendeeNames: attendees.get(line.productVariantId)?.names ?? [],
+            attendeeDocuments: attendees.get(line.productVariantId)?.documents ?? [],
           })),
         },
       },
@@ -151,7 +179,7 @@ export async function checkout(input: CheckoutInput) {
 
     await tx.cart.update({ where: { id: cart.id }, data: { status: CartStatus.CONVERTIDO } });
 
-    return { order, total };
+    return { order, total: quote.total };
   });
 
   // --- 5. Modo simulación (solo dev): saltamos Stripe por completo ---
@@ -194,60 +222,121 @@ export async function checkout(input: CheckoutInput) {
 }
 
 /**
+ * Bloquea (SELECT ... FOR UPDATE) las variantes indicadas, siempre en orden de
+ * ID ascendente para que dos transacciones concurrentes no se crucen en deadlock.
+ */
+export async function lockVariants(tx: Prisma.TransactionClient, ids: string[]) {
+  const locked = new Map<string, LockedVariantRow>();
+  for (const variantId of [...new Set(ids)].sort()) {
+    const rows = await tx.$queryRaw<LockedVariantRow[]>`
+      SELECT id, "stockAvailable", "stockReserved", size
+      FROM "ProductVariant"
+      WHERE id = ${variantId}
+      FOR UPDATE
+    `;
+    if (rows.length === 0) throw AppError.notFound("Variante de producto");
+    locked.set(variantId, rows[0]);
+  }
+  return locked;
+}
+
+/**
  * Libera la reserva de stock de un pedido que finalmente no se pagó
- * (PaymentIntent fallido/cancelado, o expiración por TTL). Solo decrementa
+ * (PaymentIntent cancelado, o expiración por TTL). Solo decrementa
  * stockReserved: como en un pedido PENDIENTE nunca se descontó stockAvailable,
  * las unidades vuelven automáticamente a estar disponibles.
  *
- * Se invoca desde el webhook de Stripe y desde el worker de expiración de pedidos.
+ * El cambio de estado es un UPDATE condicional (solo si sigue PENDIENTE), así
+ * que dos llamadas concurrentes (webhook + barrido) nunca liberan dos veces.
  */
 export async function releaseOrderStock(orderId: string, finalStatus: OrderStatus = OrderStatus.FALLIDO) {
-  await prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
-    if (!order || order.status !== OrderStatus.PENDIENTE) return;
+  const released = await prisma.$transaction(async (tx) => {
+    const claim = await tx.order.updateMany({
+      where: { id: orderId, status: OrderStatus.PENDIENTE },
+      data: { status: finalStatus },
+    });
+    if (claim.count === 0) return false;
 
-    for (const item of order.items) {
+    const items = await tx.orderItem.findMany({ where: { orderId } });
+    for (const item of items) {
       await tx.productVariant.update({
         where: { id: item.productVariantId },
         data: { stockReserved: { decrement: item.quantity } },
       });
     }
-
-    await tx.order.update({ where: { id: orderId }, data: { status: finalStatus } });
+    return true;
   });
 
-  await invalidateCatalogCache();
+  if (released) {
+    await invalidateCatalogCache();
+    // La reserva liberada puede devolver a la venta una variante que se veía
+    // agotada: avisamos a quien lo pidió.
+    await notifyRestock(await orderVariantIds(orderId));
+  }
+  return released;
 }
 
 /**
- * Confirma el pago: convierte la reserva en venta real. Por cada línea baja
- * tanto stockReserved (deja de estar reservado) como stockAvailable (sale del
- * inventario de verdad), todo dentro de la misma transacción que marca PAGADO.
+ * Convierte un pedido en venta dentro de una transacción ya abierta: lo pasa a
+ * PAGADO (solo si su estado actual está en `claimFrom`), descuenta el stock,
+ * suma el uso del cupón y emite las entradas. Devuelve false si otro proceso
+ * ya lo había movido de estado (webhook duplicado, barrido concurrente...).
+ *
+ * `fromReservation`: el stock estaba reservado (flujo normal) y hay que bajar
+ * también stockReserved; en un pago tardío la reserva ya se había liberado.
+ */
+export async function commitSale(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  claimFrom: OrderStatus[],
+  fromReservation: boolean
+) {
+  const claim = await tx.order.updateMany({
+    where: { id: orderId, status: { in: claimFrom } },
+    data: { status: OrderStatus.PAGADO },
+  });
+  if (claim.count === 0) return false;
+
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+  for (const item of order.items) {
+    await tx.productVariant.update({
+      where: { id: item.productVariantId },
+      data: {
+        stockAvailable: { decrement: item.quantity },
+        ...(fromReservation ? { stockReserved: { decrement: item.quantity } } : {}),
+      },
+    });
+  }
+
+  if (order.discountCodeId) {
+    await tx.discount.update({
+      where: { id: order.discountCodeId },
+      data: { currentUses: { increment: 1 } },
+    });
+  }
+
+  await issueTicketsForOrder(tx, orderId);
+  await assignInvoiceNumber(tx, orderId);
+  return true;
+}
+
+/**
+ * Confirma el pago de un pedido PENDIENTE: convierte la reserva en venta real,
+ * emite las entradas y envía el email de confirmación. Devuelve true solo si
+ * esta llamada fue la que hizo la transición (idempotente ante reintentos).
  */
 export async function markOrderAsPaid(orderId: string) {
-  await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
-    if (!order || order.status !== OrderStatus.PENDIENTE) return;
+  const paid = await prisma.$transaction((tx) => commitSale(tx, orderId, [OrderStatus.PENDIENTE], true));
 
-    for (const item of order.items) {
-      await tx.productVariant.update({
-        where: { id: item.productVariantId },
-        data: {
-          stockReserved: { decrement: item.quantity },
-          stockAvailable: { decrement: item.quantity },
-        },
-      });
-    }
+  if (paid) {
+    await invalidateCatalogCache();
+    await notifyOrder(orderId, "confirmation");
+    await checkLowStock(await orderVariantIds(orderId));
+  }
+  return paid;
+}
 
-    await tx.order.update({ where: { id: orderId }, data: { status: OrderStatus.PAGADO } });
-
-    if (order.discountCodeId) {
-      await tx.discount.update({
-        where: { id: order.discountCodeId },
-        data: { currentUses: { increment: 1 } },
-      });
-    }
-  });
-
-  await invalidateCatalogCache();
+export async function orderVariantIds(orderId: string) {
+  const items = await prisma.orderItem.findMany({ where: { orderId }, select: { productVariantId: true } });
+  return [...new Set(items.map((i) => i.productVariantId))];
 }

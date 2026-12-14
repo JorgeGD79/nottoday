@@ -49,10 +49,13 @@ async function adminApi(path, options = {}) {
 
 // Sube archivos a POST /api/admin/uploads (multipart). NO fijamos Content-Type:
 // el navegador lo pone con el boundary correcto al usar FormData.
-async function uploadImages(files) {
+// `folder` decide la subcarpeta de Cloudinary (products/artists/events) para
+// mantener la cuenta organizada en vez de un único folder "nottoday" mezclado.
+async function uploadImages(files, folder) {
   const fd = new FormData();
   for (const f of files) fd.append("files", f);
-  const res = await fetch("/api/admin/uploads", {
+  const qs = folder ? `?folder=${encodeURIComponent(folder)}` : "";
+  const res = await fetch(`/api/admin/uploads${qs}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${Auth.token}` },
     body: fd,
@@ -60,6 +63,41 @@ async function uploadImages(files) {
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error((body && body.error) || `Error ${res.status}`);
   return body.urls;
+}
+
+// Sube archivos a POST /api/admin/uploads/audio (multipart). Mismo criterio que uploadImages.
+async function uploadAudioFiles(files) {
+  const fd = new FormData();
+  for (const f of files) fd.append("files", f);
+  const res = await fetch("/api/admin/uploads/audio", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${Auth.token}` },
+    body: fd,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((body && body.error) || `Error ${res.status}`);
+  return body.urls;
+}
+
+// Descarga un PDF protegido (facturas): hace falta el Authorization header,
+// así que no vale un <a href>: se pide como blob y se ofrece como archivo.
+async function downloadPdf(url) {
+  try {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${Auth.token}` } });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error((body && body.error) || `Error ${res.status}`);
+    }
+    const name = (res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/);
+    const href = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = name ? name[1] : "factura.pdf";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+  } catch (err) {
+    ntToast(err.message, true);
+  }
 }
 
 // ---------- Helpers de formato ----------
@@ -78,6 +116,19 @@ function toLocalInput(iso) {
 }
 const fromLocalInput = (v) => (v ? new Date(v).toISOString() : undefined);
 
+// mm:ss ⇄ segundos, para la duración de las pistas de radio.
+function parseMmSs(v) {
+  const s = (v || "").trim();
+  const match = s.match(/^(\d+):([0-5]?\d)$/);
+  if (match) return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+  const asNumber = parseInt(s, 10);
+  return Number.isFinite(asNumber) && asNumber > 0 ? asNumber : 0;
+}
+const formatMmSs = (totalSeconds) => {
+  const s = Math.max(0, parseInt(totalSeconds, 10) || 0);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
 // Elimina claves vacías para no chocar con validadores .url()/.min() de Zod.
 function clean(obj) {
   const out = {};
@@ -92,8 +143,11 @@ function badge(text, kind = "muted") {
   return `<span class="adm-badge ${kind}">${ntEscapeHtml(text)}</span>`;
 }
 const statusBadge = (status) =>
-  badge(status, { ACTIVO: "ok", PUBLICADO: "ok", ABIERTO: "ok", ACEPTADA: "ok", PAGADO: "ok",
-    AGOTADO: "warn", CANCELADO: "warn", RECHAZADA: "warn", FALLIDO: "warn" }[status] || "muted");
+  badge(status, { ACTIVO: "ok", PUBLICADO: "ok", ABIERTO: "ok", ACEPTADA: "ok", PAGADO: "ok", VALIDA: "ok",
+    AGOTADO: "warn", CANCELADO: "warn", RECHAZADA: "warn", FALLIDO: "warn", REEMBOLSADO: "warn",
+    ANULADA: "warn" }[status] || "muted");
+
+const isAdminUser = () => Auth.user && Auth.user.role === "ADMIN";
 
 // ---------- Constructores de campos de formulario ----------
 
@@ -148,7 +202,7 @@ const ImageField = {
         <p id="${id}-status" class="font-label-mono text-[11px] text-on-surface-variant uppercase mt-1"></p>
       </div>`;
   },
-  wire(id, multiple = true) {
+  wire(id, multiple = true, folder) {
     this.renderPreviews(id);
     const input = document.getElementById(`${id}-file`);
     if (!input) return;
@@ -158,7 +212,7 @@ const ImageField = {
       const status = document.getElementById(`${id}-status`);
       status.textContent = "Subiendo...";
       try {
-        const urls = await uploadImages(files);
+        const urls = await uploadImages(files, folder);
         if (!multiple) this.state[id] = [];
         this.state[id].push(...urls);
         status.textContent = "";
@@ -294,7 +348,20 @@ async function artistOptions() {
 // SECCIONES
 // ============================================================
 
-const SIZES = ["S", "M", "L", "XL"];
+// Plantillas de variantes para no teclear las tallas a mano.
+const VARIANT_PRESETS = {
+  "Ropa S–XL": ["S", "M", "L", "XL"],
+  "Ropa XS–XXL": ["XS", "S", "M", "L", "XL", "XXL"],
+  "Calzado 36–46": ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"],
+  "Talla única": ["Única"],
+};
+const TAX_RATES = [["21", "21 % (general)"], ["10", "10 % (reducido)"], ["4", "4 % (superreducido)"], ["0", "0 % (exento)"]];
+
+// Categorías para el selector del producto.
+async function categoryOptions() {
+  const { categories } = await adminApi("/admin/categories");
+  return categories.map((c) => [c.id, c.name]);
+}
 
 const Sections = {
   // ---------------- PRODUCTOS ----------------
@@ -306,66 +373,128 @@ const Sections = {
       actionsHost().innerHTML = newButton();
       document.getElementById("btn-new").addEventListener("click", () => this.form());
       host().innerHTML = `<div class="nt-skeleton h-40"></div>`;
-      const { products } = await adminApi("/admin/products");
+      const { products, lowStockThreshold } = await adminApi("/admin/products");
       this.items = products;
+      const stockCell = (p) => {
+        const active = p.variants.filter((v) => v.active);
+        if (!active.length) return "—";
+        return active.map((v) => {
+          const available = v.stockAvailable - v.stockReserved;
+          const cls = available <= 0 ? "text-error" : available <= lowStockThreshold ? "text-secondary" : "";
+          return `<span class="${cls}" title="${v.stockReserved ? `${v.stockReserved} reservadas en pedidos pendientes` : ""}">${ntEscapeHtml(v.color ? `${v.color}/${v.size}` : v.size)}:${v.stockAvailable}</span>`;
+        }).join(" · ");
+      };
+      const lowCount = products.filter((p) => p.productType !== "TICKET_EVENTO" &&
+        p.variants.some((v) => v.active && v.stockAvailable - v.stockReserved <= lowStockThreshold)).length;
       const rows = products.map((p) => `
         <tr>
-          <td class="font-bold uppercase">${ntEscapeHtml(p.name)}</td>
-          <td>${ntFormatMoney(p.price)}</td>
-          <td>${badge(p.productType === "DROP_EXCLUSIVO" ? "DROP" : "TIENDA", p.productType === "DROP_EXCLUSIVO" ? "ok" : "muted")}</td>
+          <td>
+            <span class="font-bold uppercase">${ntEscapeHtml(p.name)}</span>
+            <span class="font-label-mono text-[11px] text-on-surface-variant block">${p.category ? ntEscapeHtml(p.category.name) : "Sin categoría"} · /${ntEscapeHtml(p.slug)}</span>
+          </td>
+          <td>${ntFormatMoney(p.price)}<span class="font-label-mono text-[11px] text-on-surface-variant block">IVA ${Number(p.taxRate)} %</span></td>
+          <td>${badge(
+            { DROP_EXCLUSIVO: "DROP", TICKET_EVENTO: "TICKET" }[p.productType] || "TIENDA",
+            { DROP_EXCLUSIVO: "ok", TICKET_EVENTO: "ok" }[p.productType] || "muted"
+          )}</td>
           <td>${statusBadge(p.status)}</td>
-          <td class="font-label-mono text-[12px]">${p.variants.map((v) => `${v.size}:${v.stockAvailable}`).join(" · ") || "—"}</td>
+          <td class="font-label-mono text-[12px]">${stockCell(p)}</td>
+          <td class="font-label-mono text-[12px]">${p._count.stockNotifications ? `<span class="text-secondary" title="Clientes esperando reposición o apertura">${p._count.stockNotifications} en espera</span>` : "—"}</td>
           <td>${p.dropMeta ? `${badge(p.dropMeta.dropStatus, p.dropMeta.dropStatus === "ABIERTO" ? "ok" : "muted")}<br/><span class="font-label-mono text-[11px] text-on-surface-variant">${fmtShortDate(p.dropMeta.releaseAt)}</span>` : "—"}</td>
           ${rowActions(p.id)}
         </tr>`);
-      host().innerHTML = renderTable(
-        ["Nombre", "Precio", "Tipo", "Estado", "Stock por talla", "Drop", ""],
+      host().innerHTML = (lowCount
+        ? `<p class="font-label-mono text-[12px] text-secondary uppercase mb-3">${lowCount} producto(s) con stock bajo (≤ ${lowStockThreshold} disponibles) · en rojo, agotado</p>`
+        : "") + renderTable(
+        ["Nombre", "Precio", "Tipo", "Estado", "Stock por variante", "Avisos", "Drop", ""],
         rows, "Sin productos. Crea el primero.");
-      wireRowActions(this.items, (p) => this.form(p), (p) =>
+      wireRowActions(this.items, (p) => {
+        // Las entradas se generan desde el evento (precio y aforo): se edita allí.
+        if (p.productType === "TICKET_EVENTO" && p.eventId) {
+          Sections.events.pendingEditId = p.eventId;
+          window.location.hash = "events";
+          return;
+        }
+        this.form(p);
+      }, (p) =>
         submitAndReload(adminApi(`/admin/products/${p.id}`, { method: "DELETE" }), "products", "Producto eliminado"));
     },
-    form(p = null) {
-      const stockOf = (size) => {
-        const v = p && p.variants.find((x) => x.size === size);
-        return v ? v.stockAvailable : "";
-      };
+    variantRow(v = {}) {
+      return `
+        <div class="grid grid-cols-[1fr_1fr_80px_auto] gap-2 items-center" data-variant-row>
+          <input class="nt-input" data-v-size placeholder="Talla" title="Talla: M, 42, Única…" value="${ntEscapeHtml(v.size || "")}"/>
+          <input class="nt-input" data-v-color placeholder="Color" title="Color (opcional)" value="${ntEscapeHtml(v.color || "")}"/>
+          <input class="nt-input text-center" data-v-stock type="number" min="0" placeholder="Stock" value="${v.stockAvailable ?? ""}"
+            title="${v.stockReserved ? `${v.stockReserved} reservadas en pedidos pendientes` : ""}"/>
+          <button type="button" class="adm-icon-btn danger" data-v-remove title="Quitar (se retira de la venta)"><span class="material-symbols-outlined text-[20px]">close</span></button>
+        </div>`;
+    },
+    async form(p = null) {
+      const categories = await categoryOptions();
+      const activeVariants = p ? p.variants.filter((v) => v.active) : [];
       const html = `
         ${fText("name", "Nombre", p?.name, { required: true })}
+        ${fSelect("categoryId", "Categoría", [["", "— Sin categoría —"], ...categories], p?.categoryId || "")}
         ${fTextarea("description", "Descripción", p?.description)}
-        ${fText("price", "Precio (EUR)", p?.price, { type: "number", step: "0.01", min: 0, required: true })}
+        <div class="grid grid-cols-3 gap-3">
+          ${fText("price", "Precio (EUR, IVA incl.)", p?.price, { type: "number", step: "0.01", min: 0, required: true })}
+          ${fSelect("taxRate", "IVA", TAX_RATES, String(Number(p?.taxRate ?? 21)))}
+          ${fText("weightGrams", "Peso envío (g)", p?.weightGrams ?? 0, { type: "number", step: "1", min: 0 })}
+        </div>
         ${ImageField.render("prod-images", "Fotos del producto", p?.images || [], true)}
         ${fSelect("productType", "Tipo", [["TIENDA_GENERAL", "Tienda general"], ["DROP_EXCLUSIVO", "Drop exclusivo"]], p?.productType || "TIENDA_GENERAL")}
         ${fSelect("status", "Estado", ["BORRADOR", "ACTIVO", "AGOTADO"], p?.status || "BORRADOR")}
-        <div>
-          <label class="nt-label">Stock por talla ${p ? "(se actualizan/añaden las tallas indicadas)" : "(mínimo una)"}</label>
-          <div class="grid grid-cols-4 gap-3 mt-2">
-            ${SIZES.map((s) => `
-              <div class="border border-outline-variant/30 p-2 text-center">
-                <span class="font-label-mono text-[12px] text-secondary uppercase block mb-1">${s}</span>
-                <input class="nt-input text-center" name="stock-${s}" type="number" min="0" value="${stockOf(s)}" placeholder="—"/>
-              </div>`).join("")}
+        <p class="font-label-mono text-[11px] text-on-surface-variant uppercase -mt-2">Las entradas de un evento se ponen a la venta desde Eventos (precio y aforo).</p>
+        <div id="size-stock-fields">
+          <label class="nt-label">Variantes (talla / color / stock) — en el orden en que se muestran</label>
+          <div class="flex flex-wrap gap-2 mt-2">
+            ${Object.keys(VARIANT_PRESETS).map((k) => `<button type="button" data-preset="${k}" class="font-label-mono text-[11px] uppercase border border-outline-variant/30 px-2 py-1 text-on-surface-variant hover:border-secondary hover:text-secondary">${k}</button>`).join("")}
           </div>
+          <div class="space-y-2 mt-2" id="variant-rows">
+            ${(activeVariants.length ? activeVariants : [{}]).map((v) => this.variantRow(v)).join("")}
+          </div>
+          <button type="button" id="variant-add" class="mt-2 font-label-mono text-[12px] uppercase border border-outline-variant/30 px-3 py-1.5 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors">+ Añadir variante</button>
+          <p class="font-label-mono text-[11px] text-on-surface-variant uppercase mt-1">Quitar una variante la retira de la venta; los pedidos antiguos la conservan.</p>
         </div>
         <fieldset id="drop-fields" class="border border-secondary-container/40 p-4 space-y-4 ${(p?.productType || "TIENDA_GENERAL") === "DROP_EXCLUSIVO" ? "" : "hidden"}">
           <legend class="font-label-mono text-[12px] text-secondary uppercase px-2">Metadatos del drop</legend>
           ${fDatetime("releaseAt", "Fecha/hora de lanzamiento", p?.dropMeta?.releaseAt)}
           ${fSelect("dropStatus", "Estado del drop", ["PROXIMAMENTE", "ABIERTO", "FINALIZADO"], p?.dropMeta?.dropStatus || "PROXIMAMENTE")}
-        </fieldset>`;
+        </fieldset>
+        <details class="border border-outline-variant/30 p-4" ${p?.seoTitle || p?.seoDescription ? "open" : ""}>
+          <summary class="font-label-mono text-[12px] text-secondary uppercase cursor-pointer">SEO (buscadores y redes)</summary>
+          <div class="space-y-4 mt-4">
+            ${fText("slug", "URL: /producto/…", p?.slug, { placeholder: "se genera del nombre" })}
+            ${fText("seoTitle", "Título SEO (máx. 70)", p?.seoTitle, { placeholder: "por defecto: nombre · NOT TODAY" })}
+            ${fTextarea("seoDescription", "Meta descripción (máx. 160)", p?.seoDescription, 2)}
+          </div>
+        </details>`;
 
       Drawer.open(p ? "Editar producto" : "Nuevo producto", html, () => {
         const v = drawerValues();
-        const variants = SIZES
-          .filter((s) => v[`stock-${s}`] !== "")
-          .map((s) => ({ size: s, stockAvailable: parseInt(v[`stock-${s}`], 10) }));
+        const variants = [...document.querySelectorAll("[data-variant-row]")]
+          .map((row) => ({
+            size: row.querySelector("[data-v-size]").value.trim(),
+            color: row.querySelector("[data-v-color]").value.trim(),
+            stockAvailable: parseInt(row.querySelector("[data-v-stock]").value, 10) || 0,
+          }))
+          .filter((x) => x.size);
+        if (!variants.length) { ntToast("Añade al menos una variante (talla)", true); return; }
         const payload = clean({
           name: v.name,
           description: v.description,
           price: parseFloat(v.price),
+          taxRate: parseFloat(v.taxRate),
+          weightGrams: parseInt(v.weightGrams || "0", 10),
           productType: v.productType,
           status: v.status,
+          slug: v.slug,
         });
+        payload.categoryId = v.categoryId || null;
+        payload.seoTitle = v.seoTitle;
+        payload.seoDescription = v.seoDescription;
         payload.images = ImageField.get("prod-images");
-        if (variants.length) payload.variants = variants;
+        payload.variants = variants;
         if (v.productType === "DROP_EXCLUSIVO" && v.releaseAt) {
           payload.dropMeta = { releaseAt: fromLocalInput(v.releaseAt), dropStatus: v.dropStatus };
         }
@@ -375,11 +504,72 @@ const Sections = {
           "products", p ? "Producto actualizado" : "Producto creado");
       });
 
-      ImageField.wire("prod-images", true);
-      document.getElementById("drawer-form")
-        .querySelector("[name=productType]")
-        .addEventListener("change", (e) =>
-          document.getElementById("drop-fields").classList.toggle("hidden", e.target.value !== "DROP_EXCLUSIVO"));
+      ImageField.wire("prod-images", true, "products");
+      const form = document.getElementById("drawer-form");
+      form.querySelector("[name=productType]").addEventListener("change", (e) => {
+        document.getElementById("drop-fields").classList.toggle("hidden", e.target.value !== "DROP_EXCLUSIVO");
+      });
+      const rows = document.getElementById("variant-rows");
+      document.getElementById("variant-add").addEventListener("click", () => rows.insertAdjacentHTML("beforeend", this.variantRow()));
+      form.addEventListener("click", (ev) => {
+        const rm = ev.target.closest("[data-v-remove]");
+        if (rm) rm.closest("[data-variant-row]").remove();
+        const preset = ev.target.closest("[data-preset]");
+        if (preset) {
+          const hasData = [...rows.querySelectorAll("[data-v-size]")].some((i) => i.value.trim());
+          if (hasData && !confirm("¿Sustituir las variantes actuales por la plantilla? El stock de las tallas que coincidan se mantiene.")) return;
+          const stockBySize = new Map([...rows.querySelectorAll("[data-variant-row]")].map((r) =>
+            [r.querySelector("[data-v-size]").value.trim().toLowerCase(), r.querySelector("[data-v-stock]").value]));
+          rows.innerHTML = VARIANT_PRESETS[preset.dataset.preset]
+            .map((size) => this.variantRow({ size, stockAvailable: stockBySize.get(size.toLowerCase()) ?? "" }))
+            .join("");
+        }
+      });
+    },
+  },
+
+  // ---------------- CATEGORÍAS ----------------
+  categories: {
+    title: "Categorías",
+    icon: "category",
+    items: [],
+    async load() {
+      actionsHost().innerHTML = newButton("+ Nueva");
+      document.getElementById("btn-new").addEventListener("click", () => this.form());
+      host().innerHTML = `<div class="nt-skeleton h-40"></div>`;
+      const { categories } = await adminApi("/admin/categories");
+      this.items = categories;
+      const rows = categories.map((c) => `
+        <tr>
+          <td class="font-bold uppercase">${ntEscapeHtml(c.name)}</td>
+          <td class="font-label-mono text-[12px] text-on-surface-variant">${ntEscapeHtml(c.slug)}</td>
+          <td class="font-label-mono text-[12px]">${c._count.products}</td>
+          <td class="font-label-mono text-[12px]">${c.sortOrder}</td>
+          ${rowActions(c.id)}
+        </tr>`);
+      host().innerHTML = renderTable(["Nombre", "Slug", "Productos", "Orden", ""], rows,
+        "Sin categorías. Crea algunas (camisetas, sudaderas, vinilos...) para que la tienda se pueda filtrar.");
+      wireRowActions(this.items, (c) => this.form(c), (c) =>
+        submitAndReload(adminApi(`/admin/categories/${c.id}`, { method: "DELETE" }), "categories", "Categoría eliminada"));
+    },
+    form(c = null) {
+      const html = `
+        ${fText("name", "Nombre", c?.name, { required: true, placeholder: "Sudaderas" })}
+        ${fText("slug", "Slug (URL)", c?.slug, { placeholder: "se genera del nombre" })}
+        ${fTextarea("description", "Descripción", c?.description)}
+        ${fText("sortOrder", "Orden (menor = primero)", c?.sortOrder ?? 0, { type: "number", min: 0 })}
+        ${fText("seoTitle", "Título SEO (máx. 70)", c?.seoTitle)}
+        ${fTextarea("seoDescription", "Meta descripción (máx. 160)", c?.seoDescription, 2)}`;
+      Drawer.open(c ? "Editar categoría" : "Nueva categoría", html, () => {
+        const v = drawerValues();
+        const payload = clean({ name: v.name, slug: v.slug, description: v.description, sortOrder: parseInt(v.sortOrder || "0", 10) });
+        payload.seoTitle = v.seoTitle;
+        payload.seoDescription = v.seoDescription;
+        return submitAndReload(
+          c ? adminApi(`/admin/categories/${c.id}`, { method: "PUT", body: JSON.stringify(payload) })
+            : adminApi("/admin/categories", { method: "POST", body: JSON.stringify(payload) }),
+          "categories", c ? "Categoría actualizada" : "Categoría creada");
+      });
     },
   },
 
@@ -429,7 +619,7 @@ const Sections = {
             : adminApi("/admin/artists", { method: "POST", body: JSON.stringify(payload) }),
           "artists", a ? "Artista actualizado" : "Artista creado");
       });
-      ImageField.wire("artist-images", true);
+      ImageField.wire("artist-images", true, "artists");
     },
   },
 
@@ -438,25 +628,39 @@ const Sections = {
     title: "Eventos",
     icon: "event",
     items: [],
+    // Evento a abrir al entrar (p. ej. al editar su entrada desde Productos).
+    pendingEditId: null,
     async load() {
       actionsHost().innerHTML = newButton();
       document.getElementById("btn-new").addEventListener("click", () => this.form());
       host().innerHTML = `<div class="nt-skeleton h-40"></div>`;
       const { events } = await adminApi("/admin/events");
       this.items = events;
+      const ticketsCell = (e) => {
+        if (!e.capacity) return `<span class="text-on-surface-variant">Sin venta</span>`;
+        const left = e.capacity - e.ticketsSold;
+        const rules = [e.maxTicketsPerEmail ? `máx. ${e.maxTicketsPerEmail}/email` : "", e.nominativeTickets ? "nominativas" : ""].filter(Boolean).join(" · ");
+        return `<span class="font-label-mono text-[12px] ${left <= 0 ? "text-error" : ""}">${e.ticketsSold} / ${e.capacity}</span>${rules ? `<span class="font-label-mono text-[11px] text-on-surface-variant block">${rules}</span>` : ""}
+          <span class="block mt-1">${e.ticketsOnSale ? badge(left > 0 ? "A la venta" : "Agotadas", left > 0 ? "ok" : "warn") : badge("No publicadas", "muted")}</span>`;
+      };
       const rows = events.map((e) => `
         <tr>
           <td class="font-bold uppercase">${ntEscapeHtml(e.title)}</td>
           <td class="font-label-mono text-[12px] whitespace-nowrap">${fmtShortDate(e.date)}</td>
           <td>${ntEscapeHtml(e.venue)}</td>
           <td>${Number(e.price) > 0 ? ntFormatMoney(e.price) : "Free"}</td>
+          <td>${ticketsCell(e)}</td>
           <td>${statusBadge(e.status)}</td>
           <td class="font-label-mono text-[12px] text-on-surface-variant">${(e.lineup || []).map((l) => ntEscapeHtml(l.artist.stageName)).join(" · ") || "—"}</td>
           ${rowActions(e.id)}
         </tr>`);
-      host().innerHTML = renderTable(["Título", "Fecha", "Sala", "Precio", "Estado", "Line-up", ""], rows, "Sin eventos programados.");
+      host().innerHTML = renderTable(["Título", "Fecha", "Sala", "Precio", "Entradas (vendidas / aforo)", "Estado", "Line-up", ""], rows, "Sin eventos programados.");
       wireRowActions(this.items, (e) => this.form(e), (e) =>
         submitAndReload(adminApi(`/admin/events/${e.id}`, { method: "DELETE" }), "events", "Evento eliminado"));
+
+      const pending = this.pendingEditId && this.items.find((e) => e.id === this.pendingEditId);
+      this.pendingEditId = null;
+      if (pending) this.form(pending);
     },
     async form(e = null) {
       const artists = await artistOptions();
@@ -468,24 +672,46 @@ const Sections = {
           <input class="nt-input w-20 text-center" data-lineup-billing type="number" min="0" title="0 = headliner" value="${entry?.billing ?? 0}"/>
           <button type="button" class="adm-icon-btn danger" data-lineup-remove><span class="material-symbols-outlined text-[20px]">close</span></button>
         </div>`;
+      const sold = e?.ticketsSold ?? 0;
 
       const html = `
-        ${fText("title", "Título", e?.title, { required: true })}
-        ${fDatetime("date", "Fecha y hora", e?.date, true)}
-        ${fText("venue", "Sala / Ciudad", e?.venue, { required: true, placeholder: "Nave 12 / Madrid" })}
-        ${fTextarea("description", "Descripción", e?.description)}
-        ${ImageField.render("event-poster", "Póster", e?.posterUrl ? [e.posterUrl] : [], false)}
-        ${fText("price", "Precio entrada (EUR)", e?.price ?? 0, { type: "number", step: "0.01", min: 0 })}
-        ${fSelect("status", "Estado", ["BORRADOR", "PUBLICADO", "CANCELADO", "FINALIZADO"], e?.status || "BORRADOR")}
-        <div>
-          <label class="nt-label">Line-up (billing: 0 = headliner)</label>
-          <div class="space-y-2 mt-2" id="lineup-rows">
+        <fieldset class="border border-outline-variant/30 p-4 space-y-4">
+          <legend class="font-label-mono text-[12px] text-secondary uppercase px-2">Evento</legend>
+          ${fText("title", "Título", e?.title, { required: true })}
+          <div class="grid grid-cols-2 gap-3">
+            ${fDatetime("date", "Fecha y hora", e?.date, true)}
+            ${fSelect("status", "Estado", ["BORRADOR", "PUBLICADO", "CANCELADO", "FINALIZADO"], e?.status || "BORRADOR")}
+          </div>
+          ${fText("venue", "Sala / Ciudad", e?.venue, { required: true, placeholder: "Nave 12 / Madrid" })}
+          ${fTextarea("description", "Descripción", e?.description)}
+          ${ImageField.render("event-poster", "Póster", e?.posterUrl ? [e.posterUrl] : [], false)}
+        </fieldset>
+        <fieldset class="border border-secondary-container/40 p-4 space-y-4">
+          <legend class="font-label-mono text-[12px] text-secondary uppercase px-2">Entradas</legend>
+          <div class="grid grid-cols-2 gap-3">
+            ${fText("price", "Precio entrada (EUR, IVA incl.)", e?.price ?? 0, { type: "number", step: "0.01", min: 0 })}
+            ${fText("capacity", "Aforo", e?.capacity ?? "", { type: "number", step: "1", min: Math.max(1, sold), placeholder: "sin venta" })}
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            ${fText("maxTicketsPerEmail", "Máx. entradas por email", e?.maxTicketsPerEmail ?? "", { type: "number", step: "1", min: 1, placeholder: "sin límite" })}
+            ${fSelect("nominativeTickets", "Nominativas", [["no", "No"], ["si", "Sí: nombre de cada asistente"]], e?.nominativeTickets ? "si" : "no")}
+          </div>
+          ${e?.capacity ? `<p class="font-label-mono text-[12px] text-on-surface uppercase">Vendidas: ${sold} · Quedan: ${Math.max(0, e.capacity - sold)}</p>` : ""}
+          <p class="font-label-mono text-[11px] text-on-surface-variant uppercase">
+            Con aforo y precio, las entradas se ponen a la venta al PUBLICAR el evento (páginas Eventos y Tickets).
+            Deja el aforo vacío si es gratis o se vende fuera. El máximo por email cuenta todas las compras con ese correo.
+            Nominativas: al pagar se pide nombre y DNI (o NIE/pasaporte) de cada asistente; en la puerta, al escanear, se ven para cotejarlos.
+          </p>
+        </fieldset>
+        <fieldset class="border border-outline-variant/30 p-4 space-y-2">
+          <legend class="font-label-mono text-[12px] text-secondary uppercase px-2">Line-up (billing: 0 = headliner)</legend>
+          <div class="space-y-2" id="lineup-rows">
             ${(e?.lineup || []).map((l) => lineupRow({ artistId: l.artist.id, billing: l.billing })).join("")}
           </div>
-          <button type="button" id="lineup-add" class="mt-2 font-label-mono text-[12px] uppercase border border-outline-variant/30 px-3 py-1.5 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors" ${artists.length ? "" : "disabled"}>
+          <button type="button" id="lineup-add" class="font-label-mono text-[12px] uppercase border border-outline-variant/30 px-3 py-1.5 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors" ${artists.length ? "" : "disabled"}>
             + Añadir artista
           </button>
-        </div>`;
+        </fieldset>`;
 
       Drawer.open(e ? "Editar evento" : "Nuevo evento", html, () => {
         const v = drawerValues();
@@ -493,14 +719,21 @@ const Sections = {
           artistId: row.querySelector("[data-lineup-artist]").value,
           billing: parseInt(row.querySelector("[data-lineup-billing]").value, 10) || 0,
         }));
+        const price = parseFloat(v.price || "0");
+        const capacity = v.capacity ? parseInt(v.capacity, 10) : null;
+        if (capacity && !(price > 0)) { ntToast("Para vender entradas pon un precio mayor que 0", true); return; }
+        if (capacity !== null && capacity < sold) { ntToast(`El aforo no puede ser menor que las ${sold} entradas vendidas`, true); return; }
         const payload = clean({
           title: v.title,
           date: fromLocalInput(v.date),
           venue: v.venue,
           description: v.description,
-          price: parseFloat(v.price || "0"),
+          price,
           status: v.status,
         });
+        payload.capacity = capacity;
+        payload.maxTicketsPerEmail = v.maxTicketsPerEmail ? parseInt(v.maxTicketsPerEmail, 10) : null;
+        payload.nominativeTickets = v.nominativeTickets === "si";
         const poster = ImageField.get("event-poster")[0];
         if (poster) payload.posterUrl = poster;
         payload.lineup = lineup;
@@ -510,7 +743,7 @@ const Sections = {
           "events", e ? "Evento actualizado" : "Evento creado");
       });
 
-      ImageField.wire("event-poster", false);
+      ImageField.wire("event-poster", false, "events");
       document.getElementById("lineup-add").addEventListener("click", () => {
         document.getElementById("lineup-rows").insertAdjacentHTML("beforeend", lineupRow());
       });
@@ -540,10 +773,11 @@ const Sections = {
           <td class="font-bold uppercase">${ntEscapeHtml(s.title)}</td>
           <td class="font-label-mono text-[12px] text-secondary">${ntEscapeHtml(s.artist.stageName)}</td>
           <td class="font-label-mono text-[12px] whitespace-nowrap">${fmtShortDate(s.publishedAt)}</td>
+          <td class="font-label-mono text-[12px] whitespace-nowrap">${(s.photos || []).length}</td>
           <td><a href="${ntEscapeHtml(s.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="font-label-mono text-[12px] text-on-surface-variant hover:text-secondary transition-colors">Ver en YouTube -&gt;</a></td>
           ${rowActions(s.id)}
         </tr>`);
-      host().innerHTML = renderTable(["", "Título", "Artista", "Publicada", "Vídeo", ""], rows, "Sin sesiones publicadas.");
+      host().innerHTML = renderTable(["", "Título", "Artista", "Publicada", "Fotos", "Vídeo", ""], rows, "Sin sesiones publicadas.");
       wireRowActions(this.items, (s) => this.form(s), (s) =>
         submitAndReload(adminApi(`/admin/sessions/${s.id}`, { method: "DELETE" }), "sessions", "Sesión eliminada"));
     },
@@ -558,6 +792,7 @@ const Sections = {
           <img class="w-full aspect-video object-cover border border-outline-variant/20" alt="Preview"/>
         </div>
         ${fTextarea("description", "Descripción", s?.description)}
+        ${ImageField.render("session-photos", "Fotos de la sesión (galería bajo el reproductor)", s?.photos || [], true)}
         ${fDatetime("publishedAt", "Fecha de publicación", s?.publishedAt)}`;
 
       Drawer.open(s ? "Editar sesión" : "Nueva N-TY Session", html, () => {
@@ -569,6 +804,7 @@ const Sections = {
           description: v.description,
           publishedAt: fromLocalInput(v.publishedAt),
         });
+        payload.photos = ImageField.get("session-photos");
         return submitAndReload(
           s ? adminApi(`/admin/sessions/${s.id}`, { method: "PUT", body: JSON.stringify(payload) })
             : adminApi("/admin/sessions", { method: "POST", body: JSON.stringify(payload) }),
@@ -584,6 +820,125 @@ const Sections = {
       };
       urlInput.addEventListener("input", refreshPreview);
       refreshPreview();
+      ImageField.wire("session-photos", true, "sessions");
+    },
+  },
+
+  // ---------------- N-TY RADIO ----------------
+  radio: {
+    title: "N-TY Radio",
+    icon: "radio",
+    items: [],
+    WEEKDAYS: [
+      ["LUNES", "Lunes"], ["MARTES", "Martes"], ["MIERCOLES", "Miércoles"],
+      ["JUEVES", "Jueves"], ["VIERNES", "Viernes"], ["SABADO", "Sábado"], ["DOMINGO", "Domingo"],
+    ],
+    async load() {
+      actionsHost().innerHTML = newButton("+ Nueva franja");
+      document.getElementById("btn-new").addEventListener("click", () => this.form());
+      host().innerHTML = `<div class="nt-skeleton h-40"></div>`;
+      const { shows } = await adminApi("/admin/radio");
+      this.items = shows;
+      const dayLabel = (d) => this.WEEKDAYS.find(([v]) => v === d)?.[1] || d;
+      const rows = shows.map((s) => `
+        <tr>
+          <td class="font-label-mono text-[12px] uppercase text-secondary">${dayLabel(s.dayOfWeek)}</td>
+          <td class="font-label-mono text-[12px] whitespace-nowrap">${s.startTime}</td>
+          <td class="font-bold uppercase">${ntEscapeHtml(s.title)}</td>
+          <td class="font-label-mono text-[12px] text-on-surface-variant">${ntEscapeHtml(s.host)}</td>
+          <td class="font-label-mono text-[12px]">${s.tracks.length} pista${s.tracks.length === 1 ? "" : "s"}</td>
+          <td>${s.active ? badge("ACTIVA", "ok") : badge("INACTIVA", "muted")}</td>
+          ${rowActions(s.id)}
+        </tr>`);
+      host().innerHTML = renderTable(["Día", "Hora", "Título", "Host", "Pistas", "Estado", ""], rows, "Sin franjas de radio.");
+      wireRowActions(this.items, (s) => this.form(s), (s) =>
+        submitAndReload(adminApi(`/admin/radio/${s.id}`, { method: "DELETE" }), "radio", "Franja eliminada"));
+    },
+    async form(s = null) {
+      const trackRow = (t = null) => `
+        <div class="border border-outline-variant/20 p-3 space-y-2" data-track-row>
+          <div class="flex gap-2">
+            <input class="nt-input flex-grow" data-track-title placeholder="Título de la pista" value="${ntEscapeHtml(t?.title || "")}"/>
+            <input class="nt-input flex-grow" data-track-artist placeholder="Artista" value="${ntEscapeHtml(t?.artist || "")}"/>
+          </div>
+          <div class="flex gap-2 items-center">
+            <input class="nt-input w-20 text-center" data-track-duration placeholder="mm:ss" value="${t ? formatMmSs(t.durationSeconds) : ""}"/>
+            <input class="nt-input flex-grow" data-track-url placeholder="URL del audio" value="${ntEscapeHtml(t?.audioUrl || "")}"/>
+            <label class="adm-icon-btn cursor-pointer" title="Subir audio">
+              <span class="material-symbols-outlined text-[20px]">upload</span>
+              <input type="file" accept="audio/*" class="hidden" data-track-file/>
+            </label>
+            <button type="button" class="adm-icon-btn danger" data-track-remove title="Quitar pista"><span class="material-symbols-outlined text-[20px]">close</span></button>
+          </div>
+          <p class="font-label-mono text-[11px] text-on-surface-variant uppercase" data-track-status></p>
+        </div>`;
+
+      const html = `
+        ${fText("title", "Título de la franja", s?.title, { required: true, placeholder: "BLOQUE CERO" })}
+        ${fText("host", "Host", s?.host, { required: true, placeholder: "KOLD BENNETT" })}
+        <div class="flex gap-2">
+          ${fSelect("dayOfWeek", "Día", this.WEEKDAYS, s?.dayOfWeek || "LUNES")}
+          ${fText("startTime", "Hora de inicio", s?.startTime || "18:00", { type: "time", required: true })}
+        </div>
+        <label class="inline-flex items-center gap-2 font-label-mono text-[12px] uppercase text-on-surface-variant">
+          <input type="checkbox" name="active" ${s?.active !== false ? "checked" : ""}/> Franja activa
+        </label>
+        <div>
+          <label class="nt-label">Pistas (en orden de reproducción)</label>
+          <div class="space-y-2 mt-2" id="track-rows">
+            ${(s?.tracks || []).map((t) => trackRow(t)).join("")}
+          </div>
+          <button type="button" id="track-add" class="mt-2 font-label-mono text-[12px] uppercase border border-outline-variant/30 px-3 py-1.5 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors">
+            + Añadir pista
+          </button>
+        </div>`;
+
+      Drawer.open(s ? "Editar franja" : "Nueva franja", html, () => {
+        const v = drawerValues();
+        const tracks = [...document.querySelectorAll("[data-track-row]")].map((row) => ({
+          title: row.querySelector("[data-track-title]").value.trim(),
+          artist: row.querySelector("[data-track-artist]").value.trim(),
+          audioUrl: row.querySelector("[data-track-url]").value.trim(),
+          durationSeconds: parseMmSs(row.querySelector("[data-track-duration]").value),
+        }));
+        const payload = clean({
+          title: v.title,
+          host: v.host,
+          dayOfWeek: v.dayOfWeek,
+          startTime: v.startTime,
+        });
+        payload.active = document.querySelector('[name="active"]').checked;
+        payload.tracks = tracks;
+        return submitAndReload(
+          s ? adminApi(`/admin/radio/${s.id}`, { method: "PUT", body: JSON.stringify(payload) })
+            : adminApi("/admin/radio", { method: "POST", body: JSON.stringify(payload) }),
+          "radio", s ? "Franja actualizada" : "Franja creada");
+      });
+
+      document.getElementById("track-add").addEventListener("click", () => {
+        document.getElementById("track-rows").insertAdjacentHTML("beforeend", trackRow());
+      });
+      const form = document.getElementById("drawer-form");
+      form.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-track-remove]");
+        if (btn) btn.closest("[data-track-row]").remove();
+      });
+      form.addEventListener("change", async (ev) => {
+        const input = ev.target.closest("[data-track-file]");
+        if (!input || !input.files.length) return;
+        const row = input.closest("[data-track-row]");
+        const status = row.querySelector("[data-track-status]");
+        status.textContent = "Subiendo...";
+        try {
+          const [url] = await uploadAudioFiles([...input.files]);
+          row.querySelector("[data-track-url]").value = url;
+          status.textContent = "";
+        } catch (err) {
+          status.textContent = err.message;
+        } finally {
+          input.value = "";
+        }
+      });
     },
   },
 
@@ -596,7 +951,7 @@ const Sections = {
     fulfillmentFilter: "",
     items: [],
     async load() {
-      const PAY_STATUSES = ["PENDIENTE", "PAGADO", "FALLIDO", "CANCELADO"];
+      const PAY_STATUSES = ["PENDIENTE", "PAGADO", "FALLIDO", "CANCELADO", "REEMBOLSADO"];
       const FULFILLMENTS = ["PENDIENTE", "ENVIADO", "ENTREGADO"];
       actionsHost().innerHTML = `
         <select id="orders-status" class="nt-input !w-auto font-label-mono text-[12px] uppercase">
@@ -643,23 +998,53 @@ const Sections = {
             <details>
               <summary class="cursor-pointer font-label-mono text-[12px] text-secondary uppercase">Detalle</summary>
               <div class="mt-2 text-[13px] text-on-surface-variant space-y-1">
-                <p class="font-bold text-on-surface">${(o.items || []).map((i) => `${i.quantity}x ${ntEscapeHtml(i.product.name)} (${i.productVariant.size})`).join("<br/>")}</p>
-                <p>${ntEscapeHtml(o.shippingName || "")}<br/>${ntEscapeHtml(o.shippingAddress || "")}<br/>${ntEscapeHtml([o.shippingPostalCode, o.shippingCity, o.shippingCountry].filter(Boolean).join(", "))}${o.shippingPhone ? `<br/>Tel: ${ntEscapeHtml(o.shippingPhone)}` : ""}</p>
+                <p class="font-bold text-on-surface">${(o.items || []).map((i) => `${i.quantity}x ${ntEscapeHtml(i.product.name)}${i.product.productType === "TICKET_EVENTO" || !i.variantLabel ? "" : ` (${ntEscapeHtml(i.variantLabel)})`}`).join("<br/>")}</p>
+                <p>${ntEscapeHtml(o.shippingName || "")}<br/>${ntEscapeHtml(o.shippingAddress || "")}<br/>${ntEscapeHtml([o.shippingPostalCode, o.shippingCity, ntCountryName(o.shippingCountry)].filter(Boolean).join(", "))}${o.shippingPhone ? `<br/>Tel: ${ntEscapeHtml(o.shippingPhone)}` : ""}</p>
+                ${o.billingTaxId ? `<p>Factura a: ${ntEscapeHtml(o.billingName || "")} · ${ntEscapeHtml(o.billingTaxId)}</p>` : ""}
+                <p>IVA: ${o.taxExempt ? "exento (exportación)" : ntFormatMoney(o.taxAmount)}</p>
+                ${o.invoiceNumber ? `<p><button type="button" class="text-secondary underline" data-pdf="/api/admin/orders/${o.id}/invoice">Factura ${ntEscapeHtml(o.invoiceNumber)}</button></p>` : ""}
+                ${o.creditNoteNumber ? `<p><button type="button" class="text-secondary underline" data-pdf="/api/admin/orders/${o.id}/credit-note">Rectificativa ${ntEscapeHtml(o.creditNoteNumber)}</button></p>` : ""}
                 ${o.discountCode ? `<p>Cupón: <span class="text-secondary">${ntEscapeHtml(o.discountCode.code)}</span></p>` : ""}
+                ${o._count && o._count.tickets ? `<p>Entradas emitidas: <span class="text-secondary">${o._count.tickets}</span></p>` : ""}
+                ${o.withdrawalRequestedAt ? `<p class="text-secondary">Desistimiento: ${fmtShortDate(o.withdrawalRequestedAt)}${o.withdrawalName ? ` · ${ntEscapeHtml(o.withdrawalName)}` : ""}${o.withdrawalNote ? `<br/>${ntEscapeHtml(o.withdrawalNote)}` : ""}</p>` : ""}
+                ${o.refundedAt ? `<p>Reembolso: ${fmtShortDate(o.refundedAt)}${o.stripeRefundId ? ` · ${ntEscapeHtml(o.stripeRefundId)}` : ""}</p>` : ""}
                 <p class="font-label-mono text-[10px]">${o.id}</p>
               </div>
             </details>
           </td>
           <td class="whitespace-nowrap">
+            ${(o.items || []).some((i) => i.product.productType !== "TICKET_EVENTO") ? `
             <select class="nt-input !w-auto font-label-mono text-[12px] uppercase" data-order-fulfillment="${o.id}">
               ${FULFILL_OPTS.map((s) => `<option value="${s}" ${o.fulfillmentStatus === s ? "selected" : ""}>${s}</option>`).join("")}
             </select>
-            <input type="text" class="nt-input !w-32 font-label-mono text-[11px] mt-1" placeholder="Tracking" value="${ntEscapeHtml(o.trackingCode || "")}" data-order-tracking="${o.id}"/>
+            <input type="text" class="nt-input !w-32 font-label-mono text-[11px] mt-1" placeholder="Tracking" value="${ntEscapeHtml(o.trackingCode || "")}" data-order-tracking="${o.id}"/>`
+            : `<span class="font-label-mono text-[11px] text-on-surface-variant uppercase" title="Las entradas se envían por email al confirmarse el pago">Sin envío<br/>entradas por email</span>`}
+          </td>
+          <td class="whitespace-nowrap text-right">
+            ${isAdminUser() && o.status === "PAGADO" ? `<button class="adm-icon-btn danger" data-order-refund="${o.id}" title="Reembolsar"><span class="material-symbols-outlined text-[20px]">currency_exchange</span></button>` : ""}
+            ${isAdminUser() && o.status === "PENDIENTE" ? `<button class="adm-icon-btn danger" data-order-cancel="${o.id}" title="Cancelar pedido"><span class="material-symbols-outlined text-[20px]">cancel</span></button>` : ""}
           </td>
         </tr>`);
       host().innerHTML = renderTable(
-        ["Fecha", "Email", "Total", "Pago", "Método envío", "Detalle", "Estado envío"],
+        ["Fecha", "Email", "Total", "Pago", "Método envío", "Detalle", "Estado envío", ""],
         rows, "Sin pedidos todavía.");
+
+      host().querySelectorAll("[data-pdf]").forEach((btn) =>
+        btn.addEventListener("click", () => downloadPdf(btn.dataset.pdf)));
+      host().querySelectorAll("[data-order-refund]").forEach((btn) =>
+        btn.addEventListener("click", () => this.refundForm(this.items.find((o) => o.id === btn.dataset.orderRefund))));
+      host().querySelectorAll("[data-order-cancel]").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.orderCancel;
+          if (!confirm("¿Cancelar este pedido pendiente? Se anula el pago en Stripe y se libera el stock reservado.")) return;
+          try {
+            const { outcome } = await adminApi(`/admin/orders/${id}/cancel`, { method: "POST", body: "{}" });
+            ntToast(outcome === "paid" ? "El cliente ya había pagado: pedido confirmado" : "Pedido cancelado");
+          } catch (err) {
+            ntToast(err.message, true);
+          }
+          this.load();
+        }));
 
       host().querySelectorAll("[data-order-fulfillment]").forEach((sel) =>
         sel.addEventListener("change", async () => {
@@ -691,53 +1076,414 @@ const Sections = {
           }
         }));
     },
+    refundForm(o) {
+      const hasTickets = o._count && o._count.tickets > 0;
+      const simulated = (o.stripePaymentIntentId || "").startsWith("simulated_");
+      const html = `
+        <div class="border border-outline-variant/30 p-4 space-y-2 text-[14px] text-on-surface-variant">
+          <p><span class="text-on-surface font-bold">${ntFormatMoney(o.total)}</span> · ${ntEscapeHtml(o.email)}</p>
+          <p class="font-bold text-on-surface">${(o.items || []).map((i) => `${i.quantity}x ${ntEscapeHtml(i.product.name)}${i.product.productType === "TICKET_EVENTO" || !i.variantLabel ? "" : ` (${ntEscapeHtml(i.variantLabel)})`}`).join("<br/>")}</p>
+          <p class="font-label-mono text-[11px]">${ntEscapeHtml(o.id)}</p>
+        </div>
+        <p class="text-[14px] text-on-surface-variant">
+          Se devuelve el importe total${simulated ? " (pago simulado en modo demo: no se llama a Stripe)" : " a la tarjeta del cliente vía Stripe"}.
+          ${hasTickets ? "Las entradas del pedido quedarán anuladas y no pasarán el check-in." : ""}
+          El cliente recibe un email. Esta acción no se puede deshacer.
+        </p>
+        <label class="inline-flex items-start gap-2 font-label-mono text-[12px] uppercase text-on-surface-variant">
+          <input type="checkbox" id="refund-restock" ${o.fulfillmentStatus === "PENDIENTE" ? "checked" : ""}/>
+          <span>Devolver las unidades al stock${hasTickets ? " (y el aforo de las entradas)" : ""}<br/>
+          <span class="normal-case">Márcalo si el pedido no llegó a salir o ha vuelto en buen estado.</span></span>
+        </label>`;
+      Drawer.open("Reembolsar pedido", html, () => {
+        const restock = document.getElementById("refund-restock").checked;
+        return submitAndReload(
+          adminApi(`/admin/orders/${o.id}/refund`, { method: "POST", body: JSON.stringify({ restock }) }),
+          "orders", "Pedido reembolsado");
+      }, "Reembolsar");
+    },
   },
 
-  // ---------------- ENVÍOS ----------------
+  // ---------------- PUERTA (check-in de entradas) ----------------
+  // Funciona con un lector de códigos USB/Bluetooth (teclea el código + Enter
+  // en el campo) o con la cámara del móvil: BarcodeDetector donde exista y jsQR
+  // en el resto (Safari/iOS, Firefox); requiere https. Si no, se teclea el código.
+  checkin: {
+    title: "Puerta",
+    icon: "qr_code_scanner",
+    eventId: "",
+    query: "",
+    stream: null,
+    scanTimer: null,
+    busy: false,
+    lastCode: "",
+    lastCodeAt: 0,
+    async load() {
+      const { events } = await adminApi("/admin/events");
+      const usable = events
+        .filter((e) => e.status !== "BORRADOR")
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+      if (!usable.length) {
+        host().innerHTML = renderTable([], [], "Sin eventos publicados.");
+        return;
+      }
+      if (!usable.some((e) => e.id === this.eventId)) {
+        // Por defecto: el próximo evento (o el que empezó hace menos de 12 h).
+        const cutoff = Date.now() - 12 * 3600 * 1000;
+        this.eventId = (usable.find((e) => new Date(e.date).getTime() >= cutoff) || usable[usable.length - 1]).id;
+      }
+
+      actionsHost().innerHTML = `
+        <select id="checkin-event" class="nt-input !w-auto font-label-mono text-[12px] uppercase">
+          ${usable.map((e) => `<option value="${e.id}" ${e.id === this.eventId ? "selected" : ""}>${ntEscapeHtml(e.title)} · ${fmtShortDate(e.date)}</option>`).join("")}
+        </select>`;
+      document.getElementById("checkin-event").addEventListener("change", (e) => {
+        this.eventId = e.target.value;
+        this.load();
+      });
+
+      host().innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 space-y-4">
+            <form id="checkin-form" class="flex gap-2" autocomplete="off">
+              <input id="checkin-code" class="nt-input font-label-mono" placeholder="Código de la entrada" title="Escanea el QR con un lector o teclea el código" autofocus/>
+              <button class="bg-secondary-container text-primary-container font-headline-lg text-[16px] uppercase px-4 hover:bg-on-surface transition-colors" type="submit">Validar</button>
+            </form>
+            <button id="checkin-camera" type="button" class="w-full font-label-mono text-[12px] uppercase border border-outline-variant/30 px-3 py-2 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors">
+              <span class="material-symbols-outlined text-[18px] align-middle mr-1">photo_camera</span><span id="checkin-camera-label">Escanear con cámara</span>
+            </button>
+            <video id="checkin-video" class="hidden w-full aspect-square object-cover border border-outline-variant/30 bg-black" playsinline muted></video>
+            <div id="checkin-result" class="border border-outline-variant/20 p-6 text-center min-h-[140px] flex flex-col items-center justify-center">
+              <p class="font-label-mono text-[12px] text-on-surface-variant uppercase">Esperando lectura…</p>
+            </div>
+          </div>
+          <div class="lg:col-span-7 space-y-4">
+            <div class="grid grid-cols-3 gap-3" id="checkin-stats"></div>
+            <input id="checkin-search" class="nt-input" placeholder="Nombre, DNI, email o código" value="${ntEscapeHtml(this.query)}"/>
+            <div id="checkin-list" class="overflow-x-auto"><div class="nt-skeleton h-40"></div></div>
+          </div>
+        </div>`;
+
+      const codeInput = document.getElementById("checkin-code");
+      document.getElementById("checkin-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const code = codeInput.value.trim();
+        codeInput.value = "";
+        if (code) this.checkIn(code);
+      });
+      document.getElementById("checkin-camera").addEventListener("click", () =>
+        this.stream ? this.stopCamera() : this.startCamera());
+      let searchTimer = null;
+      document.getElementById("checkin-search").addEventListener("input", (e) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { this.query = e.target.value.trim(); this.loadList(); }, 250);
+      });
+      await this.loadList();
+      codeInput.focus();
+    },
+    async loadList() {
+      const params = new URLSearchParams({ eventId: this.eventId });
+      if (this.query) params.set("q", this.query);
+      const { tickets, stats } = await adminApi(`/admin/tickets?${params}`);
+      const stat = (label, value, kind = "") => `
+        <div class="border border-outline-variant/20 p-3 text-center">
+          <p class="font-headline-lg text-[28px] leading-none ${kind}">${value}</p>
+          <p class="font-label-mono text-[11px] text-on-surface-variant uppercase mt-1">${label}</p>
+        </div>`;
+      const statsEl = document.getElementById("checkin-stats");
+      const list = document.getElementById("checkin-list");
+      if (!statsEl || !list) return; // se cambió de sección mientras cargaba
+      statsEl.innerHTML =
+        stat("Vendidas", stats.sold) + stat("Dentro", stats.used, "text-secondary") + stat("Pendientes", stats.valid);
+      const rows = tickets.map((t) => `
+        <tr>
+          <td class="font-label-mono text-[12px]">${t.holderName ? `<span class="font-bold text-on-surface uppercase">${ntEscapeHtml(t.holderName)}</span>${t.holderDocument ? ` <span class="text-secondary">${ntEscapeHtml(t.holderDocument)}</span>` : ""}<br/>` : ""}${ntEscapeHtml(t.holderEmail)}</td>
+          <td class="font-label-mono text-[11px] text-on-surface-variant" title="${ntEscapeHtml(t.code)}">${ntEscapeHtml(t.code.slice(0, 8))}…</td>
+          <td>${statusBadge(t.status)}</td>
+          <td class="font-label-mono text-[11px] text-on-surface-variant whitespace-nowrap">${t.checkedInAt ? `${fmtShortDate(t.checkedInAt)}${t.checkedInBy ? `<br/>${ntEscapeHtml(t.checkedInBy.name)}` : ""}` : "—"}</td>
+          <td class="text-right">${t.status === "VALIDA" ? `<button class="adm-icon-btn" data-checkin="${ntEscapeHtml(t.code)}" title="Validar a mano"><span class="material-symbols-outlined text-[20px]">how_to_reg</span></button>` : ""}</td>
+        </tr>`);
+      list.innerHTML = renderTable(["Asistente / email", "Código", "Estado", "Check-in", ""], rows,
+        this.query ? "Sin resultados." : "Aún no hay entradas vendidas para este evento.");
+      list.querySelectorAll("[data-checkin]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          if (confirm("¿Validar esta entrada a mano?")) this.checkIn(btn.dataset.checkin);
+        }));
+    },
+    async checkIn(code) {
+      if (this.busy) return;
+      this.busy = true;
+      // holder: la entrada (si es nominativa trae nombre y DNI), en grande para
+      // cotejarlo con el documento físico del asistente.
+      const render = (ok, title, lines, holder = null) => {
+        const name = holder && holder.holderName;
+        const doc = holder && holder.holderDocument;
+        const box = document.getElementById("checkin-result");
+        if (!box) return;
+        box.className = `border-2 p-6 text-center min-h-[140px] flex flex-col items-center justify-center ${ok ? "border-secondary-container bg-secondary-container/10" : "border-error bg-error-container/20"}`;
+        box.innerHTML = `
+          <span class="material-symbols-outlined text-[48px] ${ok ? "text-secondary-container" : "text-error"}">${ok ? "check_circle" : "block"}</span>
+          <p class="font-headline-lg text-[28px] uppercase leading-none mt-2 ${ok ? "text-on-surface" : "text-error"}">${ntEscapeHtml(title)}</p>
+          ${name ? `
+            <div class="mt-4 border border-secondary-container/60 px-5 py-3 w-full max-w-sm">
+              <p class="font-label-mono text-[10px] text-on-surface-variant uppercase tracking-widest">Entrada nominativa · comprueba el documento</p>
+              <p class="font-headline-lg text-[22px] uppercase leading-tight mt-1 text-on-surface">${ntEscapeHtml(name)}</p>
+              ${doc ? `<p class="font-label-mono text-[30px] font-bold tracking-[0.12em] leading-none mt-2 text-secondary-container">${ntEscapeHtml(doc)}</p>` : ""}
+            </div>` : ""}
+          ${lines.filter(Boolean).map((l) => `<p class="font-label-mono text-[12px] text-on-surface-variant mt-2">${ntEscapeHtml(l)}</p>`).join("")}`;
+      };
+      try {
+        const { ticket } = await adminApi("/admin/tickets/check-in", {
+          method: "POST",
+          body: JSON.stringify({ code, eventId: this.eventId }),
+        });
+        render(true, "Adelante", [ticket.holderEmail, ticket.event.title], ticket);
+        if (navigator.vibrate) navigator.vibrate(80);
+      } catch (err) {
+        const t = err.details && err.details.ticket;
+        render(false, err.message, [
+          t && t.holderEmail,
+          t && t.checkedInAt ? `Validada: ${fmtShortDate(t.checkedInAt)}` : "",
+        ], t);
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      } finally {
+        this.busy = false;
+        this.loadList().catch(() => {});
+      }
+    },
+    // Lector de QR: BarcodeDetector nativo si existe (Chrome/Android) o jsQR
+    // sobre un canvas (Safari/iOS y Firefox no tienen BarcodeDetector).
+    async createDetector() {
+      if ("BarcodeDetector" in window) {
+        try {
+          const formats = await BarcodeDetector.getSupportedFormats();
+          if (formats.includes("qr_code")) return new BarcodeDetector({ formats: ["qr_code"] });
+        } catch {
+          /* API presente pero inservible: usamos jsQR */
+        }
+      }
+      if (!window.jsQR) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "assets/js/vendor/jsQR.js";
+          s.onload = resolve;
+          s.onerror = () => reject(new Error("no se pudo cargar el lector de QR"));
+          document.head.appendChild(s);
+        });
+      }
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      return {
+        async detect(video) {
+          // Reducido a 640px de lado mayor: suficiente para un QR y rápido en móvil.
+          const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const hit = window.jsQR(data, width, height, { inversionAttempts: "dontInvert" });
+          return hit ? [{ rawValue: hit.data }] : [];
+        },
+      };
+    },
+    async startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        ntToast(window.isSecureContext
+          ? "Este navegador no da acceso a la cámara. Usa un lector USB o teclea el código."
+          : "La cámara solo funciona con https.", true);
+        return;
+      }
+      try {
+        const detector = await this.createDetector();
+        this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        const video = document.getElementById("checkin-video");
+        video.srcObject = this.stream;
+        video.classList.remove("hidden");
+        await video.play();
+        document.getElementById("checkin-camera-label").textContent = "Parar cámara";
+        this.scanTimer = setInterval(async () => {
+          if (this.busy || video.readyState < 2) return;
+          try {
+            const [hit] = await detector.detect(video);
+            if (!hit) return;
+            // El mismo QR sigue delante de la cámara: no lo revalidamos durante 3 s.
+            const now = Date.now();
+            if (hit.rawValue === this.lastCode && now - this.lastCodeAt < 3000) return;
+            this.lastCode = hit.rawValue;
+            this.lastCodeAt = now;
+            this.checkIn(hit.rawValue);
+          } catch {
+            /* frame no legible: seguimos */
+          }
+        }, 300);
+      } catch (err) {
+        this.stopCamera();
+        ntToast(`No se pudo abrir la cámara: ${err.message}`, true);
+      }
+    },
+    stopCamera() {
+      clearInterval(this.scanTimer);
+      this.scanTimer = null;
+      if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+      const video = document.getElementById("checkin-video");
+      if (video) { video.srcObject = null; video.classList.add("hidden"); }
+      const label = document.getElementById("checkin-camera-label");
+      if (label) label.textContent = "Escanear con cámara";
+    },
+    unload() {
+      this.stopCamera();
+    },
+  },
+
+  // ---------------- ENVÍOS (zonas por país + métodos con tarifa por peso) ----------------
   shipping: {
     title: "Envíos",
     icon: "local_shipping",
     items: [],
+    zones: [],
     async load() {
-      actionsHost().innerHTML = newButton();
+      actionsHost().innerHTML = `
+        <button id="btn-new-zone" class="font-label-mono text-[12px] uppercase border border-outline-variant/30 px-4 py-2 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors">+ Zona</button>
+        ${newButton("+ Método")}`;
       document.getElementById("btn-new").addEventListener("click", () => this.form());
+      document.getElementById("btn-new-zone").addEventListener("click", () => this.zoneForm());
       host().innerHTML = `<div class="nt-skeleton h-40"></div>`;
-      const { methods } = await adminApi("/admin/shipping");
+      const { methods, zones } = await adminApi("/admin/shipping");
       this.items = methods;
+      this.zones = zones;
+
+      const zoneRows = zones.map((z) => `
+        <tr>
+          <td class="font-bold uppercase">${ntEscapeHtml(z.name)}</td>
+          <td class="font-label-mono text-[12px] text-on-surface-variant max-w-[360px]">${z.restOfWorld ? "Resto del mundo" : z.countries.map((c) => ntEscapeHtml(ntCountryName(c))).join(", ") || "—"}</td>
+          <td>${z.taxExempt ? badge("SIN IVA", "warn") : badge("IVA", "muted")}</td>
+          <td class="font-label-mono text-[12px]">${z._count.methods}</td>
+          <td class="whitespace-nowrap text-right">
+            <button class="adm-icon-btn" data-zone-edit="${z.id}" title="Editar"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+            <button class="adm-icon-btn danger" data-zone-del="${z.id}" title="Eliminar"><span class="material-symbols-outlined text-[20px]">delete</span></button>
+          </td>
+        </tr>`);
+      const weightInfo = (m) => [
+        Number(m.pricePerExtraKg) > 0 ? `+${ntFormatMoney(m.pricePerExtraKg)}/kg extra` : "",
+        m.maxWeightGrams ? `máx. ${m.maxWeightGrams / 1000} kg` : "",
+        m.freeOverAmount !== null ? `gratis desde ${ntFormatMoney(m.freeOverAmount)}` : "",
+      ].filter(Boolean).join(" · ") || "—";
       const rows = methods.map((m) => `
         <tr>
-          <td class="font-bold uppercase">${ntEscapeHtml(m.name)}</td>
-          <td class="text-on-surface-variant">${ntEscapeHtml(m.description || "—")}</td>
+          <td class="font-bold uppercase">${ntEscapeHtml(m.name)}<span class="font-body-md normal-case font-normal text-[12px] text-on-surface-variant block">${ntEscapeHtml(m.description || "")}</span></td>
+          <td class="font-label-mono text-[12px]">${m.zone ? ntEscapeHtml(m.zone.name) : "Cualquier país"}</td>
           <td class="font-label-mono">${Number(m.price) === 0 ? "Gratis" : ntFormatMoney(m.price)}</td>
+          <td class="font-label-mono text-[12px] text-on-surface-variant">${weightInfo(m)}</td>
           <td>${badge(m.active ? "ACTIVO" : "INACTIVO", m.active ? "ok" : "muted")}</td>
-          <td class="font-label-mono text-[12px]">${m.sortOrder}</td>
           ${rowActions(m.id)}
         </tr>`);
-      host().innerHTML = renderTable(["Nombre", "Descripción", "Coste", "Estado", "Orden", ""], rows,
-        "Sin métodos de envío. Crea el primero para habilitar el checkout con envío.");
+
+      host().innerHTML = `
+        <h3 class="font-label-mono text-[12px] text-secondary uppercase mb-2">Zonas (países)</h3>
+        ${renderTable(["Zona", "Países", "IVA", "Métodos", ""], zoneRows,
+          "Sin zonas: todos los métodos valen para cualquier país. Crea zonas (España, UE, resto del mundo) para cobrar distinto según destino.")}
+        <h3 class="font-label-mono text-[12px] text-secondary uppercase mt-8 mb-2">Métodos de envío</h3>
+        ${renderTable(["Nombre", "Zona", "Base (1er kg)", "Peso / gratis", "Estado", ""], rows,
+          "Sin métodos de envío. Crea el primero para habilitar el checkout con envío.")}`;
+
       wireRowActions(this.items, (m) => this.form(m), (m) =>
         submitAndReload(adminApi(`/admin/shipping/${m.id}`, { method: "DELETE" }), "shipping", "Método eliminado"));
+      host().querySelectorAll("[data-zone-edit]").forEach((b) =>
+        b.addEventListener("click", () => this.zoneForm(this.zones.find((z) => z.id === b.dataset.zoneEdit))));
+      host().querySelectorAll("[data-zone-del]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const z = this.zones.find((x) => x.id === b.dataset.zoneDel);
+          if (confirm(`¿Eliminar la zona "${z.name}"?`)) {
+            submitAndReload(adminApi(`/admin/shipping/zones/${z.id}`, { method: "DELETE" }), "shipping", "Zona eliminada");
+          }
+        }));
     },
     form(m = null) {
+      const zoneOpts = [["", "Cualquier país"], ...this.zones.map((z) => [z.id, z.name])];
       const html = `
         ${fText("name", "Nombre", m?.name, { required: true, placeholder: "Estándar 48/72h" })}
-        ${fText("description", "Descripción", m?.description, { placeholder: "Península. Entrega en 2-3 días laborables" })}
-        ${fText("price", "Coste (EUR)", m?.price ?? "", { type: "number", step: "0.01", min: 0, required: true })}
+        ${fText("description", "Descripción", m?.description, { placeholder: "Entrega en 2-3 días laborables" })}
+        ${fSelect("zoneId", "Zona", zoneOpts, m?.zoneId || "")}
+        <div class="grid grid-cols-2 gap-3">
+          ${fText("price", "Precio base, 1er kg (EUR)", m?.price ?? "", { type: "number", step: "0.01", min: 0, required: true })}
+          ${fText("pricePerExtraKg", "Por kg extra (EUR)", m?.pricePerExtraKg ?? 0, { type: "number", step: "0.01", min: 0 })}
+          ${fText("maxWeightKg", "Peso máximo (kg, vacío = sin límite)", m?.maxWeightGrams ? m.maxWeightGrams / 1000 : "", { type: "number", step: "0.1", min: 0 })}
+          ${fText("freeOverAmount", "Gratis desde (EUR, vacío = nunca)", m?.freeOverAmount ?? "", { type: "number", step: "0.01", min: 0 })}
+        </div>
         ${fSelect("active", "Visible en el checkout", [["true", "Sí"], ["false", "No"]], String(m?.active ?? true))}
-        ${fText("sortOrder", "Orden (menor = primero)", m?.sortOrder ?? 0, { type: "number", min: 0 })}`;
+        ${fText("sortOrder", "Orden (menor = primero)", m?.sortOrder ?? 0, { type: "number", min: 0 })}
+        <p class="font-label-mono text-[11px] text-on-surface-variant uppercase">Precios con IVA incluido. El peso sale de la suma de los productos del pedido.</p>`;
       Drawer.open(m ? "Editar método de envío" : "Nuevo método de envío", html, () => {
         const v = drawerValues();
         const payload = clean({
           name: v.name,
           description: v.description,
           price: parseFloat(v.price),
+          pricePerExtraKg: parseFloat(v.pricePerExtraKg || "0"),
           sortOrder: parseInt(v.sortOrder || "0", 10),
         });
+        payload.zoneId = v.zoneId || null;
+        payload.maxWeightGrams = v.maxWeightKg ? Math.round(parseFloat(v.maxWeightKg) * 1000) : null;
+        payload.freeOverAmount = v.freeOverAmount !== "" ? parseFloat(v.freeOverAmount) : null;
         payload.active = v.active === "true";
         return submitAndReload(
           m ? adminApi(`/admin/shipping/${m.id}`, { method: "PUT", body: JSON.stringify(payload) })
             : adminApi("/admin/shipping", { method: "POST", body: JSON.stringify(payload) }),
           "shipping", m ? "Método actualizado" : "Método creado");
+      });
+    },
+    zoneForm(z = null) {
+      const selected = new Set(z?.countries || []);
+      const EU = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"];
+      const html = `
+        ${fText("name", "Nombre", z?.name, { required: true, placeholder: "España peninsular / UE / Resto del mundo" })}
+        <label class="inline-flex items-center gap-2 font-label-mono text-[12px] uppercase text-on-surface-variant">
+          <input type="checkbox" id="zone-row" ${z?.restOfWorld ? "checked" : ""}/> Resto del mundo (países que no estén en otra zona)
+        </label>
+        <label class="inline-flex items-start gap-2 font-label-mono text-[12px] uppercase text-on-surface-variant">
+          <input type="checkbox" id="zone-exempt" ${z?.taxExempt ? "checked" : ""}/>
+          <span>Exportación: productos físicos sin IVA<br/><span class="normal-case">Solo para destinos fuera de la UE. Las entradas siguen llevando IVA.</span></span>
+        </label>
+        ${fText("sortOrder", "Orden", z?.sortOrder ?? 0, { type: "number", min: 0 })}
+        <div id="zone-countries-wrap" class="${z?.restOfWorld ? "hidden" : ""}">
+          <label class="nt-label">Países</label>
+          <div class="flex gap-2 my-2">
+            <button type="button" id="zone-eu" class="font-label-mono text-[11px] uppercase border border-outline-variant/30 px-2 py-1 text-on-surface-variant hover:border-secondary hover:text-secondary">+ UE-27</button>
+            <input id="zone-filter" class="nt-input !py-1" placeholder="Filtrar países"/>
+          </div>
+          <div id="zone-countries" class="max-h-64 overflow-y-auto border border-outline-variant/20 p-2 grid grid-cols-2 gap-1">
+            ${ntCountryOptions().map(([code, name]) => `
+              <label class="flex items-center gap-2 text-[13px] text-on-surface-variant" data-country-label="${ntEscapeHtml(name.toLowerCase())}">
+                <input type="checkbox" value="${code}" ${selected.has(code) ? "checked" : ""}/> ${ntEscapeHtml(name)}
+              </label>`).join("")}
+          </div>
+        </div>`;
+      Drawer.open(z ? "Editar zona" : "Nueva zona", html, () => {
+        const v = drawerValues();
+        const restOfWorld = document.getElementById("zone-row").checked;
+        const countries = restOfWorld ? [] : [...document.querySelectorAll("#zone-countries input:checked")].map((i) => i.value);
+        if (!restOfWorld && !countries.length) { ntToast("Elige al menos un país (o marca resto del mundo)", true); return; }
+        const payload = {
+          name: v.name,
+          restOfWorld,
+          countries,
+          taxExempt: document.getElementById("zone-exempt").checked,
+          sortOrder: parseInt(v.sortOrder || "0", 10),
+        };
+        return submitAndReload(
+          z ? adminApi(`/admin/shipping/zones/${z.id}`, { method: "PUT", body: JSON.stringify(payload) })
+            : adminApi("/admin/shipping/zones", { method: "POST", body: JSON.stringify(payload) }),
+          "shipping", z ? "Zona actualizada" : "Zona creada");
+      });
+      document.getElementById("zone-row").addEventListener("change", (e) =>
+        document.getElementById("zone-countries-wrap").classList.toggle("hidden", e.target.checked));
+      document.getElementById("zone-eu").addEventListener("click", () =>
+        document.querySelectorAll("#zone-countries input").forEach((i) => { if (EU.includes(i.value)) i.checked = true; }));
+      document.getElementById("zone-filter").addEventListener("input", (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll("[data-country-label]").forEach((l) =>
+          l.classList.toggle("hidden", !!q && !l.dataset.countryLabel.includes(q)));
       });
     },
   },
@@ -802,7 +1548,7 @@ const Sections = {
 
   // ---------------- BOOKINGS ----------------
   bookings: {
-    title: "Bookings",
+    title: "Colaboraciones",
     icon: "mail",
     filter: "",
     items: [],
@@ -822,7 +1568,7 @@ const Sections = {
       this.items = bookings;
       const rows = bookings.map((b) => `
         <tr>
-          <td>${badge(b.type === "CONTRATACION" ? "Booking" : "Collab", b.type === "CONTRATACION" ? "ok" : "muted")}</td>
+          <td>${b.type === "CONTRATACION" ? badge("Contratación (antigua)", "muted") : badge("Colaboración", "ok")}</td>
           <td class="font-bold">${ntEscapeHtml(b.requesterName)}</td>
           <td class="font-label-mono text-[12px]">${ntEscapeHtml(b.email)}</td>
           <td class="font-label-mono text-[12px] whitespace-nowrap">${fmtShortDate(b.createdAt)}</td>
@@ -846,12 +1592,326 @@ const Sections = {
               method: "PUT",
               body: JSON.stringify({ status: sel.value }),
             });
-            ntToast(`Booking -> ${sel.value}`);
+            ntToast(`Propuesta -> ${sel.value}`);
           } catch (err) {
             ntToast(err.message, true);
             this.load();
           }
         }));
+    },
+  },
+
+  // ---------------- NEWSLETTER ----------------
+  newsletter: {
+    title: "Newsletter",
+    icon: "alternate_email",
+    adminOnly: true,
+    tab: "campaigns",
+    page: 1,
+    statusFilter: "ACTIVO",
+    items: [],
+    refreshTimer: null,
+    async load() {
+      clearTimeout(this.refreshTimer);
+      host().innerHTML = `<div class="nt-skeleton h-40"></div>`;
+      if (this.tab === "subscribers") await this.loadSubscribers();
+      else await this.loadCampaigns();
+      // Pestañas delante de las acciones de cada vista.
+      actionsHost().insertAdjacentHTML("afterbegin", `
+        <div class="flex border border-outline-variant/30 mr-2">
+          ${[["campaigns", "Campañas"], ["subscribers", "Suscriptores"]].map(([id, label]) => `
+            <button data-nl-tab="${id}" class="font-label-mono text-[12px] uppercase px-3 py-2 ${this.tab === id ? "bg-secondary-container text-primary-container" : "text-on-surface-variant hover:text-secondary"}">${label}</button>`).join("")}
+        </div>`);
+      actionsHost().querySelectorAll("[data-nl-tab]").forEach((btn) =>
+        btn.addEventListener("click", () => { this.tab = btn.dataset.nlTab; this.load(); }));
+    },
+    unload() {
+      clearTimeout(this.refreshTimer);
+    },
+
+    // ---------- Campañas ----------
+    async loadCampaigns() {
+      const { campaigns, activeSubscribers, sendingBlockedReason } = await adminApi("/admin/newsletter/campaigns");
+      this.items = campaigns;
+      this.blocked = sendingBlockedReason;
+      this.activeSubscribers = activeSubscribers;
+
+      actionsHost().innerHTML = `
+        <span class="font-label-mono text-[12px] text-secondary uppercase">${activeSubscribers} suscriptores activos</span>
+        ${newButton("+ Nueva campaña")}`;
+      document.getElementById("btn-new").addEventListener("click", () => this.campaignForm());
+
+      const STATUS_KIND = { BORRADOR: "muted", ENVIANDO: "warn", ENVIADA: "ok" };
+      const results = (c) => {
+        const d = c.deliveries;
+        if (c.status === "BORRADOR") return c.testSentAt ? `Prueba enviada ${fmtShortDate(c.testSentAt)}` : "—";
+        const done = d.ENVIADO + d.FALLIDO + d.OMITIDO;
+        return [
+          c.status === "ENVIANDO" ? `${done} / ${c.recipientCount} procesados` : `${d.ENVIADO} enviados`,
+          d.FALLIDO ? `<span class="text-error">${d.FALLIDO} fallidos</span>` : "",
+          d.OMITIDO ? `${d.OMITIDO} de baja` : "",
+        ].filter(Boolean).join(" · ");
+      };
+      const iconBtn = (attr, id, icon, title, extra = "") =>
+        `<button class="adm-icon-btn ${extra}" ${attr}="${id}" title="${title}"><span class="material-symbols-outlined text-[20px]">${icon}</span></button>`;
+      const sendDisabled = this.blocked ? `disabled title="${ntEscapeHtml(this.blocked)}"` : "";
+
+      const rows = campaigns.map((c) => `
+        <tr>
+          <td>
+            <span class="font-bold">${ntEscapeHtml(c.subject)}</span>
+            <span class="font-label-mono text-[11px] text-on-surface-variant block">${ntEscapeHtml(c.heading)}${c.createdBy ? ` · ${ntEscapeHtml(c.createdBy.name)}` : ""}</span>
+          </td>
+          <td>${badge(c.status, STATUS_KIND[c.status])}${c.publishedAt ? `<span class="block mt-1">${badge("En la web", "ok")}</span>` : ""}</td>
+          <td class="font-label-mono text-[12px] whitespace-nowrap">${fmtShortDate(c.sentAt || c.startedAt || c.createdAt)}</td>
+          <td class="font-label-mono text-[12px]">${results(c)}</td>
+          <td class="whitespace-nowrap text-right">
+            ${iconBtn("data-nl-preview", c.id, "visibility", "Vista previa")}
+            ${c.status === "BORRADOR" ? `
+              ${iconBtn("data-nl-edit", c.id, "edit", "Editar")}
+              <button class="adm-icon-btn" data-nl-test="${c.id}" ${sendDisabled || 'title="Enviarme una prueba"'}><span class="material-symbols-outlined text-[20px]">outgoing_mail</span></button>
+              <button class="adm-icon-btn" data-nl-send="${c.id}" ${sendDisabled || 'title="Enviar a todos los suscriptores"'}><span class="material-symbols-outlined text-[20px]">send</span></button>` : ""}
+            ${c.status === "ENVIANDO" ? `<button class="adm-icon-btn" data-nl-resume="${c.id}" ${sendDisabled || 'title="Reanudar envío"'}><span class="material-symbols-outlined text-[20px]">play_arrow</span></button>` : ""}
+            ${c.publishedAt
+              ? iconBtn("data-nl-unpublish", c.id, "public_off", "Retirar de la web")
+              : iconBtn("data-nl-publish", c.id, "public", "Publicar en la web (sin enviar correo)")}
+            ${iconBtn("data-nl-duplicate", c.id, "content_copy", "Duplicar como borrador nuevo")}
+            ${c.status === "BORRADOR" ? iconBtn("data-nl-delete", c.id, "delete", "Eliminar borrador", "danger") : ""}
+          </td>
+        </tr>`);
+
+      host().innerHTML = (this.blocked ? `
+        <div class="border border-secondary/50 bg-secondary/5 p-4 mb-4 flex gap-3 items-start">
+          <span class="material-symbols-outlined text-secondary">mail_lock</span>
+          <div class="font-label-mono text-[12px] uppercase">
+            <p class="text-secondary">Envío desactivado</p>
+            <p class="text-on-surface-variant mt-1">${ntEscapeHtml(this.blocked)}. Puedes redactar, ver la vista previa y publicarla en la web (botón del globo); enviarla por correo (y las pruebas) quedará disponible al activarlo.</p>
+          </div>
+        </div>` : "") + renderTable(["Campaña", "Estado", "Fecha", "Resultado", ""], rows,
+        "Sin campañas. Crea la primera con “+ Nueva campaña”.");
+
+      const find = (id) => this.items.find((c) => c.id === id);
+      const on = (attr, fn) => host().querySelectorAll(`[${attr}]`).forEach((btn) =>
+        btn.addEventListener("click", () => fn(find(btn.getAttribute(attr)))));
+      on("data-nl-preview", (c) => this.preview(c));
+      on("data-nl-edit", (c) => this.campaignForm(c));
+      on("data-nl-test", (c) => this.sendTest(c));
+      on("data-nl-send", (c) => this.send(c));
+      on("data-nl-resume", (c) => this.campaignAction(c, "resume", "Envío reanudado"));
+      on("data-nl-duplicate", (c) => this.campaignAction(c, "duplicate", "Borrador duplicado"));
+      on("data-nl-publish", (c) => {
+        if (confirm(`¿Publicar "${c.subject}" en la página de la newsletter? Cualquiera podrá leerla (no se envía ningún correo).`)) {
+          this.campaignAction(c, "publish", "Publicada en la web");
+        }
+      });
+      on("data-nl-unpublish", (c) => {
+        if (confirm(`¿Retirar "${c.subject}" de la página de la newsletter?`)) this.campaignAction(c, "unpublish", "Retirada de la web");
+      });
+      on("data-nl-delete", (c) => {
+        if (confirm(`¿Eliminar el borrador "${c.subject}"?`)) {
+          adminApi(`/admin/newsletter/campaigns/${c.id}`, { method: "DELETE" })
+            .then(() => { ntToast("Borrador eliminado"); this.load(); })
+            .catch((err) => ntToast(err.message, true));
+        }
+      });
+
+      // Mientras hay un envío en curso, se refresca el progreso.
+      if (campaigns.some((c) => c.status === "ENVIANDO") && !this.blocked) {
+        this.refreshTimer = setTimeout(() => { if (currentSection === "newsletter" && this.tab === "campaigns") this.load(); }, 5000);
+      }
+    },
+
+    async campaignAction(c, action, okMessage) {
+      try {
+        await adminApi(`/admin/newsletter/campaigns/${c.id}/${action}`, { method: "POST", body: "{}" });
+        ntToast(okMessage);
+      } catch (err) {
+        ntToast(err.message, true);
+      }
+      this.load();
+    },
+
+    async sendTest(c) {
+      try {
+        const { to } = await adminApi(`/admin/newsletter/campaigns/${c.id}/test`, { method: "POST", body: "{}" });
+        ntToast(`Prueba enviada a ${to}`);
+        this.load();
+      } catch (err) {
+        ntToast(err.message, true);
+      }
+    },
+
+    async send(c) {
+      const warning = c.testSentAt ? "" : "\n\nAún no has enviado ninguna prueba de esta campaña.";
+      if (!confirm(`¿Enviar "${c.subject}" a ${this.activeSubscribers} suscriptores?\n\nNo se puede deshacer ni editar después.${warning}`)) return;
+      try {
+        const { recipients } = await adminApi(`/admin/newsletter/campaigns/${c.id}/send`, { method: "POST", body: "{}" });
+        ntToast(`Enviando a ${recipients} suscriptores…`);
+      } catch (err) {
+        ntToast(err.message, true);
+      }
+      this.load();
+    },
+
+    // Contenido del editor (o de una campaña guardada) en el formato de la API.
+    payloadFrom(v, imageUrl) {
+      return {
+        subject: v.subject || "",
+        preheader: v.preheader || "",
+        heading: v.heading || "",
+        body: v.body || "",
+        imageUrl: imageUrl || "",
+        ctaLabel: v.ctaLabel || "",
+        ctaUrl: v.ctaUrl || "",
+      };
+    },
+
+    async preview(payload) {
+      try {
+        const { subject, html } = await adminApi("/admin/newsletter/campaigns/preview", {
+          method: "POST",
+          body: JSON.stringify(this.payloadFrom(payload, payload.imageUrl)),
+        });
+        let root = document.getElementById("nl-preview");
+        if (!root) {
+          root = document.createElement("div");
+          root.id = "nl-preview";
+          root.className = "fixed inset-0 z-[800] bg-primary-container/90 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto";
+          root.innerHTML = `
+            <div class="w-full max-w-[640px] my-8">
+              <div class="flex items-center justify-between gap-3 mb-3">
+                <p class="font-label-mono text-[12px] uppercase text-on-surface-variant truncate">Asunto: <span id="nl-preview-subject" class="text-on-surface"></span></p>
+                <button type="button" id="nl-preview-close" class="adm-icon-btn" title="Cerrar"><span class="material-symbols-outlined">close</span></button>
+              </div>
+              <div id="nl-preview-host"></div>
+            </div>`;
+          document.body.appendChild(root);
+          // Shadow DOM: el HTML del email se ve con sus estilos, aislado del panel.
+          root.querySelector("#nl-preview-host").attachShadow({ mode: "open" });
+          const close = () => root.classList.add("hidden");
+          root.querySelector("#nl-preview-close").addEventListener("click", close);
+          root.addEventListener("click", (e) => { if (e.target === root) close(); });
+          document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+        }
+        root.querySelector("#nl-preview-subject").textContent = subject;
+        root.querySelector("#nl-preview-host").shadowRoot.innerHTML = html;
+        root.classList.remove("hidden");
+      } catch (err) {
+        ntToast(err.message, true);
+      }
+    },
+
+    async insertUpcomingEvents(textarea) {
+      try {
+        const { events } = await ntApi("/events");
+        if (!events.length) { ntToast("No hay eventos próximos publicados", true); return; }
+        const fmt = (iso) => new Date(iso).toLocaleDateString("es-ES", { weekday: "short", day: "2-digit", month: "short" }).toUpperCase();
+        const lines = events.slice(0, 6).map((e) => {
+          const names = e.lineup.map((l) => l.artist.stageName).join(", ");
+          const link = e.tickets ? ` — [Entradas](${location.origin}/evento/${e.slug})` : "";
+          return `- **${e.title}** · ${fmt(e.date)} · ${e.venue}${names ? ` · ${names}` : ""}${link}`;
+        });
+        const block = `## Próximas fechas\n\n${lines.join("\n")}`;
+        textarea.value = textarea.value.trim() ? `${textarea.value.trim()}\n\n${block}` : block;
+      } catch (err) {
+        ntToast(err.message, true);
+      }
+    },
+
+    campaignForm(c = null) {
+      const html = `
+        <fieldset class="border border-outline-variant/30 p-4 space-y-4">
+          <legend class="font-label-mono text-[12px] text-secondary uppercase px-2">Bandeja de entrada</legend>
+          ${fText("subject", "Asunto", c?.subject, { required: true, placeholder: "Lo que se ve en la bandeja de entrada" })}
+          ${fText("preheader", "Texto de vista previa (opcional)", c?.preheader, { placeholder: "Frase corta que acompaña al asunto" })}
+        </fieldset>
+        <fieldset class="border border-outline-variant/30 p-4 space-y-4">
+          <legend class="font-label-mono text-[12px] text-secondary uppercase px-2">Contenido</legend>
+          ${fText("heading", "Título", c?.heading, { required: true })}
+          ${ImageField.render("nl-image", "Imagen de cabecera (opcional)", c?.imageUrl ? [c.imageUrl] : [], false)}
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <label class="nt-label">Texto</label>
+              <button type="button" id="nl-insert-events" class="font-label-mono text-[11px] uppercase border border-outline-variant/30 px-2 py-1 text-on-surface-variant hover:border-secondary hover:text-secondary">+ Próximos eventos</button>
+            </div>
+            <textarea class="nt-input font-label-mono text-[13px]" name="body" rows="14" required>${ntEscapeHtml(c?.body ?? "")}</textarea>
+            <p class="font-label-mono text-[11px] text-on-surface-variant mt-1 leading-relaxed">
+              Línea en blanco = párrafo nuevo · <b>## Subtítulo</b> · <b>- elemento</b> de lista ·
+              <b>**negrita**</b> · <b>[texto](https://enlace)</b>
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            ${fText("ctaLabel", "Botón: texto (opcional)", c?.ctaLabel, { placeholder: "Comprar entradas" })}
+            ${fText("ctaUrl", "Botón: enlace", c?.ctaUrl, { placeholder: "https://…" })}
+          </div>
+        </fieldset>
+        <button type="button" id="nl-preview-btn" class="w-full font-label-mono text-[12px] uppercase border border-secondary text-secondary px-3 py-2 hover:bg-secondary hover:text-primary-container transition-colors">
+          <span class="material-symbols-outlined text-[18px] align-middle mr-1">visibility</span>Vista previa
+        </button>`;
+
+      Drawer.open(c ? "Editar campaña" : "Nueva campaña", html, () => {
+        const payload = this.payloadFrom(drawerValues(), ImageField.get("nl-image")[0]);
+        return submitAndReload(
+          c ? adminApi(`/admin/newsletter/campaigns/${c.id}`, { method: "PUT", body: JSON.stringify(payload) })
+            : adminApi("/admin/newsletter/campaigns", { method: "POST", body: JSON.stringify(payload) }),
+          "newsletter", c ? "Campaña guardada" : "Borrador creado");
+      }, "Guardar borrador");
+
+      ImageField.wire("nl-image", false, "newsletter");
+      document.getElementById("nl-insert-events").addEventListener("click", () =>
+        this.insertUpcomingEvents(document.querySelector("#drawer-form [name=body]")));
+      document.getElementById("nl-preview-btn").addEventListener("click", () =>
+        this.preview({ ...drawerValues(), imageUrl: ImageField.get("nl-image")[0] }));
+    },
+
+    // ---------- Suscriptores ----------
+    async loadSubscribers() {
+      const params = new URLSearchParams({ page: this.page, pageSize: 50 });
+      if (this.statusFilter) params.set("status", this.statusFilter);
+      const { subscribers, stats, pagination } = await adminApi(`/admin/newsletter?${params}`);
+
+      actionsHost().innerHTML = `
+        <span class="font-label-mono text-[12px] text-secondary uppercase">${stats.active} activos</span>
+        <select id="nl-status" class="nt-input !w-auto font-label-mono text-[12px] uppercase">
+          ${[["ACTIVO", "Activos"], ["BAJA", "Bajas"], ["", "Todos"]].map(([v, l]) => `<option value="${v}" ${this.statusFilter === v ? "selected" : ""}>${l}</option>`).join("")}
+        </select>
+        <span class="font-label-mono text-[12px] text-on-surface-variant uppercase">${pagination.page} / ${Math.max(pagination.totalPages, 1)}</span>
+        <button id="nl-prev" class="adm-icon-btn" ${pagination.page <= 1 ? "disabled" : ""}><span class="material-symbols-outlined">chevron_left</span></button>
+        <button id="nl-next" class="adm-icon-btn" ${pagination.page >= pagination.totalPages ? "disabled" : ""}><span class="material-symbols-outlined">chevron_right</span></button>
+        <button id="nl-export" class="bg-secondary-container text-primary-container font-headline-lg text-[18px] uppercase px-5 py-2 hover:bg-on-surface transition-colors">Exportar CSV</button>`;
+      document.getElementById("nl-status").addEventListener("change", (e) => { this.statusFilter = e.target.value; this.page = 1; this.load(); });
+      document.getElementById("nl-prev").addEventListener("click", () => { this.page--; this.load(); });
+      document.getElementById("nl-next").addEventListener("click", () => { this.page++; this.load(); });
+      document.getElementById("nl-export").addEventListener("click", () => this.exportCsv());
+
+      const rows = subscribers.map((sub) => `
+        <tr>
+          <td class="font-label-mono text-[12px]">${ntEscapeHtml(sub.email)}</td>
+          <td>${statusBadge(sub.status)}</td>
+          <td class="font-label-mono text-[12px] text-on-surface-variant">${ntEscapeHtml(sub.source)}</td>
+          <td class="font-label-mono text-[12px] whitespace-nowrap">${fmtShortDate(sub.consentAt)}</td>
+          <td class="font-label-mono text-[12px] whitespace-nowrap text-on-surface-variant">${sub.unsubscribedAt ? fmtShortDate(sub.unsubscribedAt) : "—"}</td>
+        </tr>`);
+      host().innerHTML = renderTable(["Email", "Estado", "Origen", "Consentimiento", "Baja"], rows, "Sin suscriptores.");
+    },
+    // El export necesita el Authorization header, así que no vale un <a href>:
+    // se descarga como blob y se ofrece como archivo.
+    async exportCsv() {
+      try {
+        const res = await fetch("/api/admin/newsletter/export", { headers: { Authorization: `Bearer ${Auth.token}` } });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error((body && body.error) || `Error ${res.status}`);
+        }
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `newsletter-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        ntToast(err.message, true);
+      }
     },
   },
 
@@ -902,6 +1962,8 @@ function renderNav() {
 }
 
 async function showSection(id) {
+  // Libera recursos de la sección anterior (p. ej. la cámara del check-in).
+  Object.values(Sections).forEach((s) => s.unload && s.unload());
   const section = Sections[id] || Sections.products;
   currentSection = Sections[id] ? id : "products";
   renderNav();

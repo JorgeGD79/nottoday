@@ -1,13 +1,6 @@
 # Render Blueprint — despliegue en modo DEMO (sin Stripe real).
-# Crea: base de datos Postgres + Redis (Key Value) + el servicio web (API + tienda).
+# Base de datos: Neon (externa, fuera de Render) + Redis (Key Value) + el servicio web (API + tienda).
 # Los 2 workers van comentados al final: son OPCIONALES en demo y requieren plan de pago.
-
-databases:
-  - name: nottoday-db
-    databaseName: nottoday
-    user: nottoday
-    plan: free            # gratis ~30 días; súbelo a un plan de pago para producción
-    region: frankfurt
 
 services:
   # Redis / Key Value — cola de BullMQ + almacén del rate-limit
@@ -48,6 +41,32 @@ services:
         value: admin@nottoday.com
       - key: SEED_ADMIN_PASSWORD
         generateValue: true         # léela en el panel de Render para el primer login
+      # Emails transaccionales (Resend). DESACTIVADOS: con EMAILS_ENABLED=false no sale
+      # ningún correo (solo se registran en el log). APP_URL = URL pública (enlaces y QR).
+      - key: EMAILS_ENABLED
+        value: "false"
+      - key: APP_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: "NOT TODAY <no-reply@nottoday.com>"
+      - key: EMAIL_REPLY_TO
+        sync: false
+      # Newsletters desde el panel: DESACTIVADAS (se redactan y previsualizan, no se envían).
+      - key: NEWSLETTER_SENDING_ENABLED
+        value: "false"
+      # Datos del titular para las facturas PDF y el aviso legal (a mano en el dashboard).
+      - key: COMPANY_NAME
+        value: "NOT TODAY COLLECTIVE"
+      - key: COMPANY_TAX_ID
+        sync: false
+      - key: COMPANY_ADDRESS
+        sync: false
+      - key: COMPANY_EMAIL
+        sync: false
+      - key: COMPANY_REGISTRY
+        sync: false
       # Cloudinary (subida de fotos). sync:false = las metes a mano en el dashboard
       # de Render (Environment), no se guardan en git.
       - key: CLOUDINARY_CLOUD_NAME
@@ -56,10 +75,10 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      # Neon (externa a Render). sync:false = se mete a mano en el dashboard de
+      # Render (Environment), no se guarda en git.
       - key: DATABASE_URL
-        fromDatabase:
-          name: nottoday-db
-          property: connectionString
+        sync: false
       - key: REDIS_URL
         fromService:
           name: nottoday-redis
@@ -86,7 +105,7 @@ services:
 #      - key: STRIPE_SECRET_KEY
 #        value: sk_test_dummy
 #      - key: DATABASE_URL
-#        fromDatabase: { name: nottoday-db, property: connectionString }
+#        sync: false   # Neon, se mete a mano en el dashboard
 #      - key: REDIS_URL
 #        fromService: { name: nottoday-redis, type: redis, property: connectionString }
 #
@@ -105,6 +124,6 @@ services:
 #      - key: STRIPE_SECRET_KEY
 #        value: sk_test_dummy
 #      - key: DATABASE_URL
-#        fromDatabase: { name: nottoday-db, property: connectionString }
+#        sync: false   # Neon, se mete a mano en el dashboard
 #      - key: REDIS_URL
 #        fromService: { name: nottoday-redis, type: redis, property: connectionString }

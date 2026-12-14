@@ -2,18 +2,17 @@
 <html class="dark" lang="es">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <title>NOT TODAY - Política de Privacidad</title>
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Hanken+Grotesk:wght@400;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<script src="assets/js/tailwind.config.js"></script>
-<link href="assets/css/site.css?v=2" rel="stylesheet"/>
+<link href="favicon.jpg" rel="icon" type="image/jpeg"/>
+<link href="favicon.jpg" rel="apple-touch-icon"/>
+<link href="manifest.webmanifest" rel="manifest"/>
+<meta content="#131313" name="theme-color"/>
+<link href="assets/css/fonts.css?v=1" rel="stylesheet"/>
+<link href="assets/css/site.css?v=9" rel="stylesheet"/>
 <style>
     .legal-section h2 {
-        font-family: "Anton", sans-serif;
+        font-family: "Nexa", sans-serif;
         font-size: 28px;
         text-transform: uppercase;
         color: #e5e2e1;
@@ -30,7 +29,7 @@
         letter-spacing: 0.1em;
     }
     .legal-section p, .legal-section li {
-        font-family: "Hanken Grotesk", sans-serif;
+        font-family: "TT Firs Neue", sans-serif;
         font-size: 16px;
         line-height: 170%;
         color: #c4c7c7;
@@ -52,146 +51,109 @@
         font-size: 14px;
     }
 </style>
+<!-- Tailwind compilado (npm run build:css). Va el último, como hacía el CDN. -->
+<link href="assets/css/tailwind.css?v=1" rel="stylesheet"/>
+<link href="assets/css/redesign.css?v=2" rel="stylesheet"/>
 </head>
-<body class="bg-background text-on-background font-body-md antialiased pt-24 pb-20 md:pb-0">
+<body class="bg-background text-on-background font-body-md antialiased pb-28 md:pb-0">
 
-<!-- TopNavBar -->
-<nav class="fixed top-0 w-full z-50 bg-background border-b border-outline-variant/20">
-    <div class="flex justify-between items-center w-full px-margin-mobile md:px-margin-desktop py-4">
-        <a class="font-headline-lg text-headline-lg uppercase text-on-surface tracking-tighter" href="index.html">NOT TODAY</a>
-        <div class="hidden md:flex gap-gutter items-center font-label-mono text-label-mono uppercase">
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="store.html">Store</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="artists.html">Artists</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="sessions.html">Sessions</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="projects.html">Projects</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="booking.html">Booking</a>
-        </div>
-        <div class="flex items-center gap-gutter">
-            <a href="booking.html" class="hidden md:block bg-secondary-container text-primary-container font-headline-xl text-[24px] px-6 py-2 hover:bg-tertiary-fixed transition-colors uppercase">
-                Join Collective
-            </a>
-            <button data-cart-toggle class="relative text-on-surface hover:text-secondary transition-colors p-2" aria-label="Abrir carrito">
-                <span class="material-symbols-outlined">shopping_bag</span>
-                <span data-cart-count class="hidden absolute -top-0.5 -right-0.5 bg-secondary-container text-primary-container font-label-mono text-[10px] w-4 h-4 items-center justify-center">0</span>
-            </button>
-        </div>
-    </div>
-</nav>
-
-<main class="w-full max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop pt-stack-lg">
+<main class="w-full max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop pt-[140px]">
     <header class="flex flex-col gap-stack-md border-b border-outline-variant/20 pb-stack-lg">
         <h1 class="font-display-lg text-[56px] md:text-[80px] uppercase text-on-surface tracking-tighter leading-none">
             Política de <br/><span class="text-secondary">Privacidad</span>
         </h1>
         <p class="font-label-mono text-[12px] text-on-surface-variant uppercase tracking-widest mt-4">
-            Última actualización: julio 2026 · Plantilla orientativa — revisar con asesoría legal antes de publicar
+            Última actualización: octubre 2026
         </p>
     </header>
 
     <article class="legal-section pb-stack-lg">
         <h2><span class="num">01 /</span> Responsable del tratamiento</h2>
         <p>
-            <span class="placeholder">[razón social / nombre]</span>, NIF
-            <span class="placeholder">[NIF]</span>, domicilio en
-            <span class="placeholder">[domicilio completo]</span>. Para cualquier cuestión sobre tus datos:
-            <span class="placeholder">[email de privacidad]</span>.
+            <span class="placeholder" data-legal="name">[razón social / nombre]</span>, NIF
+            <span class="placeholder" data-legal="taxId">[NIF]</span>, domicilio en
+            <span class="placeholder" data-legal="address">[domicilio completo]</span>. Para cualquier cuestión sobre tus datos:
+            <span class="placeholder" data-legal="email">[email de privacidad]</span>.
         </p>
 
         <h2><span class="num">02 /</span> Qué datos recogemos</h2>
         <ul>
             <li><strong>Compras</strong>: email, nombre, dirección de envío, ciudad, código postal, país y teléfono (opcional), junto con los productos y el importe del pedido.</li>
-            <li><strong>Bookings y colaboraciones</strong>: nombre, email y los detalles que incluyas en tu solicitud.</li>
+            <li><strong>Propuestas de colaboración</strong>: nombre, email, marca y los detalles que incluyas en tu propuesta.</li>
             <li><strong>Seguimiento de pedido</strong>: el número de pedido y email que introduces para consultar el estado.</li>
+            <li><strong>Entradas de eventos</strong>: el email de compra queda asociado a cada entrada y registramos cuándo se valida en la puerta. En los eventos con entradas nominativas, además, el nombre y el DNI, NIE o pasaporte de cada asistente.</li>
+            <li><strong>Newsletter</strong>: tu email, junto con la fecha, la IP y el formulario desde el que diste tu consentimiento.</li>
+            <li><strong>Avisos de reposición y listas de espera</strong>: tu email y el producto (y talla) por el que preguntas.</li>
+            <li><strong>Facturación</strong>: si pides factura a nombre de empresa o autónomo, la razón social y el NIF/CIF.</li>
+            <li><strong>Checkout</strong>: el email que escribes en la página de pago, aunque no llegues a terminar la compra.</li>
         </ul>
         <p>No pedimos ni almacenamos datos de tarjeta: el pago se realiza directamente con <strong>Stripe</strong>.</p>
 
         <h2><span class="num">03 /</span> Para qué los usamos</h2>
         <ul>
             <li>Gestionar tu pedido: cobro, preparación, envío y comunicación de su estado.</li>
-            <li>Atender tus solicitudes de booking o colaboración.</li>
+            <li>Atender tus propuestas de colaboración.</li>
+            <li>Enviarte por email la confirmación del pedido, tus entradas, el aviso de envío y, si lo hubiera, el reembolso.</li>
+            <li>Validar tus entradas en el acceso al evento y, si son nominativas, comprobar en la puerta que el documento del asistente coincide con el de la entrada.</li>
+            <li>Emitir la factura de tu compra y, si hay reembolso, la factura rectificativa.</li>
+            <li>Avisarte, una sola vez, cuando vuelva el producto o abra el drop que pediste.</li>
+            <li>Enviarte la newsletter, solo si te has suscrito. Puedes darte de baja en cualquier momento desde el enlace de cada correo.</li>
             <li>Recordarte por email un carrito que dejaste a medias (puedes ignorar el correo; no se usa para otra cosa).</li>
             <li>Cumplir obligaciones legales (facturación, fiscalidad, reclamaciones).</li>
         </ul>
 
         <h2><span class="num">04 /</span> Base legal</h2>
-        <p>
-            La ejecución del contrato de compraventa (pedidos y envíos), tu solicitud previa (bookings),
-            el interés legítimo en recuperar carritos abandonados de compras iniciadas por ti, y el
-            cumplimiento de obligaciones legales.
-        </p>
-
-        <h2><span class="num">05 /</span> Con quién compartimos datos</h2>
         <ul>
-            <li><strong>Stripe</strong> (procesador de pagos) — recibe los datos necesarios para procesar el cobro. Los datos de tarjeta los introduces directamente en Stripe y nunca pasan por nuestros servidores.</li>
-            <li><strong>Empresas de transporte</strong> — reciben tu nombre, dirección y teléfono para entregar el pedido.</li>
-            <li><span class="placeholder">[Proveedor de hosting / infraestructura]</span> — aloja la web y la base de datos.</li>
+            <li><strong>Ejecución del contrato</strong> (art. 6.1.b RGPD): pedidos, envíos, entradas, facturas, desistimientos y garantías. Incluye el nombre y el documento de los asistentes en los eventos con entradas nominativas, que son una condición de acceso del evento.</li>
+            <li><strong>Tu solicitud</strong> (art. 6.1.b RGPD): propuestas de colaboración y consultas de pedido.</li>
+            <li><strong>Consentimiento</strong> (art. 6.1.a RGPD): newsletter y avisos de reposición. Puedes retirarlo cuando quieras, sin que afecte a lo anterior.</li>
+            <li><strong>Interés legítimo</strong> (art. 6.1.f RGPD): un único recordatorio de un carrito que empezaste a comprar. Puedes oponerte escribiéndonos al email del punto 01.</li>
+            <li><strong>Obligación legal</strong> (art. 6.1.c RGPD): facturación, contabilidad y atención de reclamaciones.</li>
         </ul>
-        <p>No vendemos ni cedemos tus datos a terceros con fines comerciales.</p>
-
+        <p>Para suscribirte a la newsletter debes tener al menos 14 años (art. 7 LOPDGDD).</p>
+        <h2><span class="num">05 /</span> Con quién compartimos datos</h2>
+        <p>Solo con los proveedores que necesitamos para dar el servicio, que tratan los datos por cuenta nuestra y con contrato de encargado del tratamiento (art. 28 RGPD):</p>
+        <ul>
+            <li><strong>Render</strong> (alojamiento de la web y la base de datos), con servidores en Frankfurt (Alemania).</li>
+            <li><strong>Stripe</strong> (pagos): recibe los datos necesarios para cobrar. Los datos de tarjeta los introduces directamente en Stripe y nunca pasan por nuestros servidores.</li>
+            <li><strong>Resend</strong> (envío de emails): recibe tu email y el contenido del correo para entregártelo.</li>
+            <li><strong>Cloudinary</strong> (alojamiento de imágenes de la web): no recibe datos de clientes, pero sirve imágenes y puede registrar la IP de quien las carga.</li>
+            <li><strong>Empresas de transporte</strong>: reciben tu nombre, dirección y teléfono para entregar el pedido.</li>
+        </ul>
+        <p><strong>Transferencias internacionales.</strong> Stripe, Resend, Cloudinary y Google (YouTube) son empresas de Estados Unidos o de su grupo, por lo que algunos datos pueden tratarse allí. Estas transferencias se amparan en el Marco de Privacidad de Datos UE-EE. UU., en el que están certificadas, o en las cláusulas contractuales tipo de la Comisión Europea.</p>
+        <p>No vendemos ni cedemos tus datos a terceros con fines comerciales. Solo los comunicaremos a autoridades cuando una ley nos obligue.</p>
         <h2><span class="num">06 /</span> Cuánto tiempo los conservamos</h2>
-        <p>
-            Los datos de pedidos se conservan durante los plazos exigidos por la normativa fiscal y de
-            consumo. Las solicitudes de booking se conservan mientras estén en revisión y durante un plazo
-            razonable posterior. Los carritos no convertidos se eliminan periódicamente.
-        </p>
-
+        <ul>
+            <li><strong>Pedidos y facturas:</strong> 6 años desde la compra (art. 30 del Código de Comercio y normativa fiscal).</li>
+            <li><strong>Documento de las entradas nominativas</strong> (DNI, NIE o pasaporte): se usa solo para el control de acceso y se borra automáticamente 30 días después del evento.</li>
+            <li><strong>Propuestas de colaboración:</strong> mientras estén en revisión y 12 meses después de cerrarlas, salvo que lleguen a un acuerdo.</li>
+            <li><strong>Newsletter:</strong> hasta que te des de baja. Después conservamos solo el registro de la baja y del consentimiento, para no volver a escribirte y poder demostrar que lo diste.</li>
+            <li><strong>Avisos de reposición y listas de espera:</strong> hasta que te enviamos el aviso.</li>
+            <li><strong>Carritos no convertidos:</strong> se eliminan periódicamente.</li>
+        </ul>
         <h2><span class="num">07 /</span> Tus derechos</h2>
         <p>
             Puedes ejercer en cualquier momento tus derechos de <strong>acceso, rectificación, supresión,
             oposición, limitación y portabilidad</strong> escribiendo a
-            <span class="placeholder">[email de privacidad]</span>. Si consideras que no hemos tratado tus
+            <span class="placeholder" data-legal="email">[email de privacidad]</span>. Si consideras que no hemos tratado tus
             datos correctamente, puedes reclamar ante la Agencia Española de Protección de Datos
             (<a class="text-secondary hover:text-on-surface transition-colors" href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">aepd.es</a>).
         </p>
 
-        <h2><span class="num">08 /</span> Almacenamiento local y terceros embebidos</h2>
+        <h2><span class="num">08 /</span> Almacenamiento local, cookies y terceros embebidos</h2>
         <ul>
-            <li>Usamos el <strong>almacenamiento local del navegador</strong> (localStorage) únicamente para recordar tu carrito entre visitas. No usamos cookies de seguimiento ni analítica de terceros.</li>
-            <li>Las N-TY Sessions se reproducen mediante <strong>YouTube en modo privacidad mejorada</strong> (youtube-nocookie.com): YouTube no instala cookies de seguimiento hasta que reproduces el vídeo. Al reproducirlo, aplica la <a class="text-secondary hover:text-on-surface transition-colors" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">política de privacidad de Google</a>.</li>
-            <li>Las fuentes tipográficas se cargan desde Google Fonts y los estilos desde el CDN de Tailwind, que pueden registrar tu IP como parte de la entrega del contenido.</li>
+            <li>Usamos el <strong>almacenamiento local del navegador</strong> (localStorage) únicamente para recordar tu carrito entre visitas. Es técnicamente necesario para la tienda, por lo que no requiere consentimiento. No usamos cookies de seguimiento ni analítica de terceros.</li>
+            <li>Las N-TY Sessions se reproducen mediante <strong>YouTube en modo privacidad mejorada</strong> (youtube-nocookie.com): YouTube no instala cookies de seguimiento hasta que reproduces el vídeo. Las miniaturas de las sesiones se cargan desde los servidores de imágenes de YouTube, que reciben tu IP. Al reproducir un vídeo, aplica la <a class="text-secondary hover:text-on-surface transition-colors" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">política de privacidad de Google</a>.</li>
+            <li>El pago se hace en un formulario de <strong>Stripe</strong> integrado en el checkout, que usa sus propias cookies técnicas para prevenir el fraude.</li>
+            <li>Las fuentes tipográficas y los estilos se sirven desde nuestro propio servidor: no se cargan desde Google Fonts ni desde otros CDN.</li>
         </ul>
     </article>
 </main>
 
-<!-- Footer -->
-<footer class="w-full bg-surface-container-lowest border-t-2 border-on-surface mt-margin-desktop">
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter px-margin-mobile md:px-margin-desktop py-stack-lg">
-        <div class="md:col-span-4 flex flex-col gap-stack-sm">
-            <span class="font-headline-lg text-headline-lg text-on-surface uppercase">NOT TODAY</span>
-            <span class="font-body-md text-body-md uppercase text-on-surface-variant">© 2026 NOT TODAY COLLECTIVE. ALL RIGHTS RESERVED.</span>
-        </div>
-        <div class="md:col-span-8 flex flex-wrap gap-x-8 gap-y-4 md:justify-end items-end font-body-md text-body-md uppercase text-on-surface-variant">
-            <a class="hover:text-secondary transition-colors" href="https://www.instagram.com/nottoday.nty/" target="_blank" rel="noopener noreferrer">Instagram</a>
-            <a class="hover:text-secondary transition-colors" href="#">SoundCloud</a>
-            <a class="hover:text-secondary transition-colors" href="#">Spotify</a>
-            <a class="hover:text-secondary transition-colors" href="track.html">Seguimiento</a>
-            <a class="hover:text-secondary transition-colors" href="terms.html">Terms</a>
-            <a class="text-secondary" href="privacy.html">Privacy</a>
-        </div>
-    </div>
-</footer>
-
-<!-- BottomNavBar (móvil) -->
-<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-16 md:hidden bg-background/95 backdrop-blur-md border-t border-outline-variant/30">
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="sessions.html">
-        <span class="material-symbols-outlined">play_circle</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Listen</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="store.html">
-        <span class="material-symbols-outlined">shopping_cart</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Shop</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="artists.html">
-        <span class="material-symbols-outlined">group</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Artists</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="booking.html">
-        <span class="material-symbols-outlined">mail</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Book</span>
-    </a>
-</nav>
-
-<script src="assets/js/api.js"></script>
-<script src="assets/js/cart.js"></script>
+<script src="assets/js/api.js?v=2"></script>
+<script src="assets/js/chrome.js?v=2"></script>
+<script>NTChrome.mount({active:"privacy"});</script>
+<script src="assets/js/cart.js?v=2"></script>
+<script src="assets/js/redesign.js?v=2"></script>
 </body>
 </html>

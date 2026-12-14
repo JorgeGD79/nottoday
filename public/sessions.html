@@ -2,46 +2,65 @@
 <html class="dark" lang="es">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <title>NOT TODAY - N-TY Sessions</title>
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Hanken+Grotesk:wght@400;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<script src="assets/js/tailwind.config.js"></script>
-<link href="assets/css/site.css?v=2" rel="stylesheet"/>
+<link href="favicon.jpg" rel="icon" type="image/jpeg"/>
+<link href="favicon.jpg" rel="apple-touch-icon"/>
+<link href="manifest.webmanifest" rel="manifest"/>
+<meta content="#131313" name="theme-color"/>
+<link href="assets/css/fonts.css?v=1" rel="stylesheet"/>
+<link href="assets/css/site.css?v=9" rel="stylesheet"/>
+<style>
+/* Sessions: reproductor a todo el ancho, galería de la sesión que suena y archivo compacto en tira. */
+.ses-layout{display:flex;flex-direction:column;background:#1c1b1b}
+.ses-layout #player-frame{aspect-ratio:16/9;max-height:78vh;width:100%}
+.ses-layout > div:first-child h2{font-size:clamp(36px,5vw,64px)!important}
+.ses-arch{padding:8px clamp(16px,2.5vw,32px) 32px;border-top:1px solid rgba(255,255,255,.06)}
+.ses-arch-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:20px 0 14px}
+.ses-arch-h h2{font-family:"Nexa",sans-serif;font-weight:700;font-size:20px;color:#ece9e8;margin:0}
+.ses-arch-h span{color:#a9a4a2;font-size:13px}
+.ses-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.ses-strip [data-session]{flex:0 0 200px;flex-direction:column;align-items:stretch!important;gap:8px!important;padding:0 0 8px!important;border:0!important;border-bottom:2px solid transparent!important;scroll-snap-align:start;background:none!important}
+.ses-strip [data-session][class*="border-secondary-container"]{border-bottom-color:#ff8a00!important}
+.ses-strip [data-session] > div:first-child{width:100%!important;height:auto!important;aspect-ratio:16/9}
+.ses-strip [data-session] > div:first-child img{opacity:.75}
+.ses-strip [data-session]:hover > div:first-child img{opacity:1}
+.ses-strip [data-session] h3{font-size:14px!important}
+.ses-gal{padding:32px clamp(16px,2.5vw,32px) 40px}
+.ses-gal-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
+.ses-gal-h h3{font-family:"Nexa",sans-serif;font-weight:700;font-size:clamp(22px,2.4vw,30px);line-height:1;color:#ece9e8;margin:0}
+.ses-gal-h span{color:#a9a4a2;font-size:14px}
+.ses-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:clamp(110px,13vw,210px);gap:8px}
+.ses-grid button{position:relative;padding:0;border:0;background:#1c1b1b;overflow:hidden;cursor:zoom-in}
+.ses-grid button:first-child{grid-column:span 2;grid-row:span 2}
+.ses-grid img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.2,.7,.2,1),filter .3s}
+.ses-grid button:hover img{transform:scale(1.04)}
+.ses-grid button:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
+.ses-more{position:absolute;inset:0;display:grid;place-items:center;background:rgba(19,19,19,.6);color:#ece9e8;font:700 22px "Nexa",sans-serif}
+.ses-note{margin-top:12px;font-size:13px;color:#8d8886}
+.ses-lb{position:fixed;inset:0;z-index:9998;background:rgba(8,8,8,.94);display:grid;grid-template-rows:auto 1fr auto;padding:16px}
+.ses-lb[hidden]{display:none}
+.ses-lb-top{display:flex;justify-content:space-between;align-items:center;color:#ece9e8;font-size:14px}
+.ses-lb img{max-width:100%;max-height:100%;margin:auto;object-fit:contain;align-self:center;justify-self:center;min-height:0}
+.ses-lb-fig{display:grid;min-height:0;place-items:center}
+.ses-lb button{background:#262525;color:#ece9e8;border:0;min-width:48px;min-height:48px;font-size:20px;cursor:pointer}
+.ses-lb button:hover{background:#ff8a00;color:#131313}
+.ses-lb-nav{display:flex;justify-content:center;gap:10px;padding-top:12px}
+@media(max-width:1023px){.ses-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){.ses-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px}.ses-grid button{flex:0 0 78%;aspect-ratio:3/2;scroll-snap-align:start}.ses-grid button:first-child{grid-column:auto;grid-row:auto}}
+@media(prefers-reduced-motion:reduce){.ses-grid img{transition:none}}
+</style>
+<!-- Tailwind compilado (npm run build:css). Va el último, como hacía el CDN. -->
+<link href="assets/css/tailwind.css?v=1" rel="stylesheet"/>
+<link href="assets/css/redesign.css?v=2" rel="stylesheet"/>
 </head>
-<body class="bg-background text-on-background font-body-md antialiased pt-24 pb-20 md:pb-0">
+<body class="antialiased min-h-screen pb-28 md:pb-0">
 
-<!-- TopNavBar -->
-<nav class="fixed top-0 w-full z-50 bg-background border-b border-outline-variant/20">
-    <div class="flex justify-between items-center w-full px-margin-mobile md:px-margin-desktop py-4">
-        <a class="font-headline-lg text-headline-lg uppercase text-on-surface tracking-tighter" href="index.html">NOT TODAY</a>
-        <div class="hidden md:flex gap-gutter items-center font-label-mono text-label-mono uppercase">
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="store.html">Store</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="artists.html">Artists</a>
-            <a class="text-secondary font-bold border-b-2 border-secondary pb-1" href="sessions.html">Sessions</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="projects.html">Projects</a>
-            <a class="text-on-surface-variant hover:text-on-surface transition-colors duration-200" href="booking.html">Booking</a>
-        </div>
-        <div class="flex items-center gap-gutter">
-            <a href="booking.html" class="hidden md:block bg-secondary-container text-primary-container font-headline-xl text-[24px] px-6 py-2 hover:bg-tertiary-fixed transition-colors uppercase">
-                Join Collective
-            </a>
-            <button data-cart-toggle class="relative text-on-surface hover:text-secondary transition-colors p-2" aria-label="Abrir carrito">
-                <span class="material-symbols-outlined">shopping_bag</span>
-                <span data-cart-count class="hidden absolute -top-0.5 -right-0.5 bg-secondary-container text-primary-container font-label-mono text-[10px] w-4 h-4 items-center justify-center">0</span>
-            </button>
-        </div>
-    </div>
-</nav>
-
-<main class="w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop pt-stack-lg flex flex-col gap-margin-desktop">
+<main class="w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop pt-[140px] pb-[100px] flex flex-col gap-margin-desktop">
     <!-- Header -->
     <header class="flex flex-col gap-stack-md border-b border-outline-variant/20 pb-stack-lg">
-        <h1 class="font-display-lg text-display-lg uppercase text-on-surface max-w-4xl tracking-tighter leading-none">
-            N-TY <br/><span class="text-secondary">Sessions</span>
+        <h1 class="font-display-lg text-display-lg uppercase text-on-surface max-w-4xl tracking-tighter leading-none mt-2">
+            N-TY <br/><span class="text-secondary-container">Sessions</span>
         </h1>
         <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mt-4">
             Nuestra música, grabada con nuestra propia visión. Un artista, una sala, una toma — sin ediciones. Sets completos en YouTube.
@@ -60,54 +79,15 @@
     </section>
 </main>
 
-<!-- Footer -->
-<footer class="w-full bg-surface-container-lowest border-t-2 border-on-surface mt-margin-desktop">
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter px-margin-mobile md:px-margin-desktop py-stack-lg">
-        <div class="md:col-span-4 flex flex-col gap-stack-sm">
-            <span class="font-headline-lg text-headline-lg text-on-surface uppercase">NOT TODAY</span>
-            <span class="font-body-md text-body-md uppercase text-on-surface-variant">© 2026 NOT TODAY COLLECTIVE. ALL RIGHTS RESERVED.</span>
-        </div>
-        <div class="md:col-span-8 flex flex-wrap gap-x-8 gap-y-4 md:justify-end items-end font-body-md text-body-md uppercase text-on-surface-variant">
-            <a class="hover:text-secondary transition-colors" href="https://www.instagram.com/nottoday.nty/" target="_blank" rel="noopener noreferrer">Instagram</a>
-            <a class="hover:text-secondary transition-colors" href="#">SoundCloud</a>
-            <a class="hover:text-secondary transition-colors" href="#">Spotify</a>
-            <a class="hover:text-secondary transition-colors" href="track.html">Seguimiento</a>
-            <a class="hover:text-secondary transition-colors" href="terms.html">Terms</a>
-            <a class="hover:text-secondary transition-colors" href="privacy.html">Privacy</a>
-        </div>
-    </div>
-</footer>
-
-<!-- BottomNavBar (móvil) -->
-<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-16 md:hidden bg-background/95 backdrop-blur-md border-t border-outline-variant/30">
-    <a class="flex flex-col items-center justify-center text-secondary scale-110 w-full h-full" href="sessions.html">
-        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">play_circle</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1 font-bold">Listen</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="store.html">
-        <span class="material-symbols-outlined">shopping_cart</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Shop</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="artists.html">
-        <span class="material-symbols-outlined">group</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Artists</span>
-    </a>
-    <a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container-high w-full h-full" href="booking.html">
-        <span class="material-symbols-outlined">mail</span>
-        <span class="font-label-mono text-[10px] uppercase mt-1">Book</span>
-    </a>
-</nav>
-
-<script src="assets/js/api.js"></script>
-<script src="assets/js/cart.js"></script>
+<script src="assets/js/api.js?v=2"></script>
+<script src="assets/js/chrome.js?v=2"></script>
+<script>NTChrome.mount({ active: "sessions" });</script>
+<script src="assets/js/cart.js?v=2"></script>
 <script>
     let allSessions = [];
 
     function playerHtml(session) {
         const videoId = ntYoutubeId(session.youtubeUrl);
-        const date = new Date(session.publishedAt).toLocaleDateString("en-GB", {
-            year: "numeric", month: "short", day: "2-digit",
-        }).toUpperCase();
         const frame = videoId
             ? `<iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${videoId}"
                  title="${ntEscapeHtml(session.title)}" frameborder="0"
@@ -116,61 +96,104 @@
                  allowfullscreen></iframe>`
             : `<div class="w-full h-full flex items-center justify-center">
                  <a href="${ntEscapeHtml(session.youtubeUrl)}" target="_blank" rel="noopener noreferrer"
-                    class="font-label-mono text-label-mono text-secondary uppercase">Watch on YouTube -&gt;</a>
+                    class="font-label-mono text-label-mono text-secondary-container uppercase">Watch on YouTube -&gt;</a>
                </div>`;
         return `
         <div class="lg:col-span-8 flex flex-col">
-            <div class="relative w-full aspect-video bg-primary-container border-2 border-on-surface overflow-hidden" id="player-frame">
+            <div class="relative w-full aspect-video bg-primary-container overflow-hidden" id="player-frame">
                 ${frame}
             </div>
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-stack-md border-b border-outline-variant/20 py-stack-md">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-stack-md p-stack-lg border-t border-outline-variant/30">
                 <div>
-                    <span class="font-label-mono text-[12px] text-secondary-container uppercase tracking-widest">Now Playing</span>
-                    <h2 class="font-headline-xl text-[36px] md:text-[48px] text-on-surface uppercase leading-none mt-2">${ntEscapeHtml(session.title)}</h2>
+                    <span class="font-label-mono text-[11px] text-secondary-container uppercase tracking-[0.18em]">Reproduciendo ahora</span>
+                    <h2 class="font-headline-xl text-[32px] md:text-[44px] text-on-surface uppercase leading-none mt-2">${ntEscapeHtml(session.title)}</h2>
                     <p class="font-label-mono text-label-mono text-on-surface-variant uppercase mt-2">
-                        <a href="artists.html" class="text-secondary hover:text-on-surface transition-colors">${ntEscapeHtml(session.artist.stageName)}</a> — ${date}
+                        <a href="/artista/${encodeURIComponent(session.artist.slug)}" class="text-secondary-container hover:text-on-surface transition-colors">${ntEscapeHtml(session.artist.stageName)}</a>
                     </p>
                     ${session.description ? `<p class="font-body-md text-body-md text-on-surface-variant mt-3 max-w-xl">${ntEscapeHtml(session.description)}</p>` : ""}
                 </div>
                 <a href="${ntEscapeHtml(session.youtubeUrl)}" target="_blank" rel="noopener noreferrer"
-                   class="font-label-mono text-label-mono uppercase border border-outline-variant/30 px-4 py-2 text-on-surface-variant hover:border-secondary hover:text-secondary transition-colors whitespace-nowrap flex items-center gap-1 w-fit">
+                   class="font-label-mono text-label-mono uppercase border border-outline-variant/40 px-4 py-2 text-on-surface-variant hover:border-secondary-container hover:text-secondary-container transition-colors whitespace-nowrap flex items-center gap-1 w-fit flex-shrink-0">
                     Open on YouTube <span class="material-symbols-outlined text-[16px]">arrow_outward</span>
                 </a>
             </div>
         </div>`;
     }
 
+    // ------- Galería: fotos de la sesión que suena (session.photos, se suben desde el admin) -------
+    let currentId = null;
+    const photosOf = (session) => (Array.isArray(session.photos) ? session.photos : []);
+    function galleryHtml(session) {
+        const photos = photosOf(session);
+        if (!photos.length) return "";
+        const shown = photos.slice(0, 7);
+        return `<section class="ses-gal" aria-label="Fotos de la sesión">
+            <div class="ses-gal-h"><h3>Fotos · ${ntEscapeHtml(session.title)}</h3><span>${photos.length} foto${photos.length === 1 ? "" : "s"}</span></div>
+            <div class="ses-grid">${shown.map((src, i) => `<button type="button" data-photo="${i}" aria-label="Ver foto ${i + 1} de ${photos.length}">
+                <img src="${ntEscapeHtml(src)}" alt="" loading="lazy">${i === shown.length - 1 && photos.length > shown.length ? `<span class="ses-more">+${photos.length - shown.length}</span>` : ""}</button>`).join("")}</div>
+        </section>`;
+    }
+
+    // Visor a pantalla completa (Esc, flechas).
+    let lbPhotos = [], lbIndex = 0;
+    const lb = document.createElement("div");
+    lb.className = "ses-lb"; lb.hidden = true; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); lb.setAttribute("aria-label", "Fotos de la sesión");
+    lb.innerHTML = `<div class="ses-lb-top"><span id="ses-lb-count"></span><button type="button" data-lb="close" aria-label="Cerrar">✕</button></div>
+        <div class="ses-lb-fig"><img id="ses-lb-img" alt=""></div>
+        <div class="ses-lb-nav"><button type="button" data-lb="prev" aria-label="Anterior">←</button><button type="button" data-lb="next" aria-label="Siguiente">→</button></div>`;
+    document.body.appendChild(lb);
+    function lbShow(i) {
+        lbIndex = (i + lbPhotos.length) % lbPhotos.length;
+        document.getElementById("ses-lb-img").src = lbPhotos[lbIndex];
+        document.getElementById("ses-lb-count").textContent = `${lbIndex + 1} / ${lbPhotos.length}`;
+    }
+    lb.addEventListener("click", (e) => {
+        const a = e.target.closest("[data-lb]");
+        if (a) { if (a.dataset.lb === "close") lb.hidden = true; else lbShow(lbIndex + (a.dataset.lb === "next" ? 1 : -1)); }
+        else if (e.target === lb) lb.hidden = true;
+    });
+    document.addEventListener("keydown", (e) => {
+        if (lb.hidden) return;
+        if (e.key === "Escape") lb.hidden = true;
+        if (e.key === "ArrowRight") lbShow(lbIndex + 1);
+        if (e.key === "ArrowLeft") lbShow(lbIndex - 1);
+    });
+    document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-photo]");
+        if (!b) return;
+        const active = allSessions.find((s) => s.id === currentId) || allSessions[0];
+        lbPhotos = photosOf(active); lb.hidden = false; lbShow(+b.dataset.photo);
+        lb.querySelector('[data-lb="close"]').focus();
+    });
+
     function sessionTile(session, isActive) {
         const thumb = ntYoutubeThumb(session.youtubeUrl) || ntPlaceholderImage(session.title);
-        const date = new Date(session.publishedAt).toLocaleDateString("en-GB", {
-            month: "short", day: "2-digit",
-        }).toUpperCase();
         return `
         <button data-session="${session.id}" id="${session.id}"
-            class="brutal-card group flex gap-stack-md p-stack-sm text-left w-full ${isActive ? "!border-secondary-container" : ""}">
-            <div class="w-32 aspect-video bg-surface-container flex-shrink-0 border border-outline-variant/20 overflow-hidden relative">
-                <img class="w-full h-full object-cover ${isActive ? "" : "grayscale group-hover:grayscale-0"} transition-all duration-300" src="${thumb}" alt=""/>
-                <span class="material-symbols-outlined absolute inset-0 m-auto w-fit h-fit text-on-surface ${isActive ? "text-secondary" : ""}" style="font-variation-settings: 'FILL' 1;">${isActive ? "equalizer" : "play_arrow"}</span>
+            class="group flex gap-stack-md p-stack-md text-left w-full items-center border-b border-outline-variant/20 border-l-2 transition-colors hover:bg-[#161615] ${isActive ? "!bg-[#161615] border-secondary-container" : "border-transparent"}">
+            <div class="w-[60px] h-11 flex-shrink-0 relative overflow-hidden bg-gradient-to-br from-surface-container-high to-primary-container flex items-center justify-center">
+                <img class="absolute inset-0 w-full h-full object-cover ${isActive ? "" : "grayscale group-hover:grayscale-0"} transition-all duration-300" src="${thumb}" alt="${ntEscapeHtml(session.title)}"/>
+                <span class="material-symbols-outlined relative z-10 text-[16px] ${isActive ? "text-secondary-container" : "text-on-surface"}" style="font-variation-settings: 'FILL' 1;">${isActive ? "equalizer" : "play_arrow"}</span>
             </div>
             <div class="flex flex-col justify-center min-w-0">
-                <h3 class="font-headline-lg text-[20px] text-on-surface uppercase leading-tight truncate">${ntEscapeHtml(session.title)}</h3>
-                <p class="font-label-mono text-[12px] text-on-surface-variant uppercase mt-1 truncate">${ntEscapeHtml(session.artist.stageName)} — ${date}</p>
+                <h3 class="font-headline-lg text-[14px] ${isActive ? "text-secondary-container" : "text-on-surface"} uppercase leading-tight truncate">${ntEscapeHtml(session.title)}</h3>
+                <p class="font-label-mono text-[10px] text-on-surface-variant uppercase mt-1 truncate">${ntEscapeHtml(session.artist.stageName)}</p>
             </div>
         </button>`;
     }
 
     function render(activeId) {
         const layout = document.getElementById("sessions-layout");
+        layout.className = "ses-layout";
         const active = allSessions.find((s) => s.id === activeId) || allSessions[0];
+        currentId = active.id;
         const tiles = allSessions.map((s) => sessionTile(s, s.id === active.id)).join("");
         layout.innerHTML =
             playerHtml(active) +
-            `<aside class="lg:col-span-4 flex flex-col gap-gutter">
-                <div class="flex items-end justify-between border-b border-on-surface pb-stack-sm">
-                    <h2 class="font-headline-lg text-[24px] text-on-surface uppercase tracking-tighter">Archive</h2>
-                    <span class="font-label-mono text-[12px] text-on-surface-variant uppercase">${allSessions.length} set${allSessions.length === 1 ? "" : "s"}</span>
-                </div>
-                ${tiles}
+            galleryHtml(active) +
+            `<aside class="ses-arch" aria-label="Archivo de sessions">
+                <div class="ses-arch-h"><h2>Archivo</h2><span>${allSessions.length} set${allSessions.length === 1 ? "" : "s"}${allSessions.length > 5 ? " · desliza para ver más" : ""}</span></div>
+                <div class="ses-strip">${tiles}</div>
             </aside>`;
 
         layout.querySelectorAll("[data-session]").forEach((btn) =>
@@ -205,5 +228,6 @@
 
     loadSessions();
 </script>
+<script src="assets/js/redesign.js?v=2"></script>
 </body>
 </html>

@@ -2,6 +2,100 @@
    NOT TODAY — estilos compartidos del design system brutalist
    ============================================================ */
 
+/* Titulares: Nexa / cuerpo: TT Firs Neue — self-hosted, ver @font-face debajo.
+   Labels: JetBrains Mono, vía Google Fonts en el <head> de cada página.
+   Mapeadas en tailwind.config.js. (Recoleta quedó retirada del rediseño;
+   sus .woff2 siguen en public/assets/fonts/ sin referenciar.) */
+
+/* Nexa solo trae Bold y Light — no hay Regular. Los titulares (headline-xl,
+   display-lg, headline-lg, headline-lg-mobile) usan weight 700 en
+   tailwind.config.js para que caigan siempre en Nexa-Bold; Light queda
+   disponible vía la utilidad font-light si algún sitio la necesita. */
+@font-face {
+    font-family: "Nexa";
+    src: url("../fonts/Nexa-Light.woff2") format("woff2");
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Nexa";
+    src: url("../fonts/Nexa-Bold.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+/* Rango de weight amplio: si el .woff2 es variable lo aprovecha entero: si es
+   estático de un solo peso, cualquier weight solicitado cae en esa misma cara
+   sin romper nada. */
+@font-face {
+    font-family: "TT Firs Neue";
+    src: url("../fonts/TT-Firs-Neue.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@keyframes nty-glitch-1 {
+    0% { transform: translate(0, 0); opacity: 1; }
+    20% { transform: translate(-4px, 2px); opacity: 0.8; }
+    40% { transform: translate(3px, -2px); opacity: 0.9; }
+    60% { transform: translate(-2px, 0); opacity: 0.7; }
+    80% { transform: translate(2px, 1px); opacity: 0.9; }
+    100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes nty-glitch-2 {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(3px, -1px); }
+    50% { transform: translate(-3px, 2px); }
+    75% { transform: translate(2px, 1px); }
+    100% { transform: translate(0, 0); }
+}
+@keyframes nty-rise {
+    from { transform: translateY(28px); opacity: 0; filter: blur(6px); }
+    to { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+@keyframes nty-rise-soft {
+    from { transform: translateY(14px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+@keyframes nty-line {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+@keyframes nty-cue {
+    0%, 100% { opacity: 0.35; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(4px); }
+}
+
+/* Submenú del nav (LAB / CONTACTO): por defecto se abre hacia abajo; cuando
+   el nav está bajo (home, antes de llegar arriba — ver chrome.js) se añade
+   nt-nav-upward a la barra y el submenú se abre hacia arriba para no
+   salirse de la ventana. */
+.nt-nav-sub {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    bottom: auto;
+}
+.nt-nav-upward .nt-nav-sub {
+    top: auto;
+    bottom: 100%;
+}
+
+/* Grid "brutalist" de líneas de 1px: cada celda dibuja su contorno (outline)
+   sobre el gap de 1px, así las líneas se comparten entre celdas vecinas y los
+   huecos de una última fila incompleta quedan vacíos (no como un bloque gris). */
+.nt-grid-lines {
+    display: grid;
+    gap: 1px;
+    border: 1px solid #444748;
+}
+.nt-grid-lines > * {
+    background-color: #0e0e0e;
+    outline: 1px solid #444748;
+}
+
 body {
     background-color: #131313;
     color: #e5e2e1;
@@ -76,7 +170,7 @@ select.nt-input {
     border: none;
     border-bottom: 1px solid rgba(229, 226, 225, 0.2);
     color: #e5e2e1;
-    font-family: "Hanken Grotesk", sans-serif;
+    font-family: "TT Firs Neue", sans-serif;
     font-size: 18px;
     padding: 8px 0;
     width: 100%;
@@ -123,7 +217,8 @@ select.nt-input {
 .btn-primary {
     background-color: #ff8a00;
     color: #050505;
-    font-family: "Anton", sans-serif;
+    font-family: "Nexa", sans-serif;
+    font-weight: 700;
     font-size: 24px;
     text-transform: uppercase;
     padding: 16px 32px;
@@ -172,14 +267,14 @@ select.nt-input {
     border-color: #ff8a00;
 }
 
-/* Selector de talla en las cards de producto */
+/* Selector de color y talla (tarjetas de la tienda y ficha de producto) */
 .size-btn {
     font-family: "JetBrains Mono", monospace;
     font-size: 12px;
     text-transform: uppercase;
     border: 1px solid rgba(229, 226, 225, 0.3);
     color: #c4c7c7;
-    padding: 6px 0;
+    padding: 6px 10px;
     min-width: 40px;
     text-align: center;
     cursor: pointer;
@@ -190,7 +285,9 @@ select.nt-input {
     border-color: #ff8a00;
     color: #ff8a00;
 }
-.size-btn.selected {
+/* También con el ratón encima: si no, el hover (texto naranja) lo deja invisible. */
+.size-btn.selected,
+.size-btn.selected:hover:not(:disabled) {
     background: #ff8a00;
     border-color: #ff8a00;
     color: #050505;
