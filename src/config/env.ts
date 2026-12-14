@@ -84,6 +84,12 @@ const envSchema = z
     // Solo se recuerdan carritos abandonados hace menos de N días.
     ABANDONED_CART_REMINDER_MAX_AGE_DAYS: z.coerce.number().int().positive().default(7),
 
+    // Tienda abierta al público. Con false (por defecto, mientras ropa, joyas y
+    // entradas no están listas) la web muestra "Coming soon" en Tienda y Tickets,
+    // oculta carrito, submenú SHOP y banner del drop, redirige fichas de producto
+    // y categorías a /store.html, las quita del sitemap y rechaza nuevos pagos.
+    SHOP_ENABLED: booleanFlag,
+
     // Solo desarrollo/pruebas: salta la llamada a Stripe en el checkout y confirma
     // el pedido como pagado directamente, para poder simular la web de punta a punta
     // sin claves de Stripe reales. PROHIBIDO en producción (ver superRefine).
