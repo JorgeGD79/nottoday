@@ -773,10 +773,11 @@ const Sections = {
           <td class="font-bold uppercase">${ntEscapeHtml(s.title)}</td>
           <td class="font-label-mono text-[12px] text-secondary">${ntEscapeHtml(s.artist.stageName)}</td>
           <td class="font-label-mono text-[12px] whitespace-nowrap">${fmtShortDate(s.publishedAt)}</td>
+          <td class="font-label-mono text-[12px] whitespace-nowrap">${(s.photos || []).length}</td>
           <td><a href="${ntEscapeHtml(s.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="font-label-mono text-[12px] text-on-surface-variant hover:text-secondary transition-colors">Ver en YouTube -&gt;</a></td>
           ${rowActions(s.id)}
         </tr>`);
-      host().innerHTML = renderTable(["", "Título", "Artista", "Publicada", "Vídeo", ""], rows, "Sin sesiones publicadas.");
+      host().innerHTML = renderTable(["", "Título", "Artista", "Publicada", "Fotos", "Vídeo", ""], rows, "Sin sesiones publicadas.");
       wireRowActions(this.items, (s) => this.form(s), (s) =>
         submitAndReload(adminApi(`/admin/sessions/${s.id}`, { method: "DELETE" }), "sessions", "Sesión eliminada"));
     },
@@ -791,6 +792,7 @@ const Sections = {
           <img class="w-full aspect-video object-cover border border-outline-variant/20" alt="Preview"/>
         </div>
         ${fTextarea("description", "Descripción", s?.description)}
+        ${ImageField.render("session-photos", "Fotos de la sesión (galería bajo el reproductor)", s?.photos || [], true)}
         ${fDatetime("publishedAt", "Fecha de publicación", s?.publishedAt)}`;
 
       Drawer.open(s ? "Editar sesión" : "Nueva N-TY Session", html, () => {
@@ -802,6 +804,7 @@ const Sections = {
           description: v.description,
           publishedAt: fromLocalInput(v.publishedAt),
         });
+        payload.photos = ImageField.get("session-photos");
         return submitAndReload(
           s ? adminApi(`/admin/sessions/${s.id}`, { method: "PUT", body: JSON.stringify(payload) })
             : adminApi("/admin/sessions", { method: "POST", body: JSON.stringify(payload) }),
@@ -817,6 +820,7 @@ const Sections = {
       };
       urlInput.addEventListener("input", refreshPreview);
       refreshPreview();
+      ImageField.wire("session-photos", true, "sessions");
     },
   },
 

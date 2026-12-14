@@ -83,6 +83,8 @@ model Session {
   title       String // "N-TY Session 001"
   youtubeUrl  String // URL completa del vídeo en YouTube
   description String?  @db.Text
+  // Fotos de la sesión (URLs de Cloudinary, en orden): galería bajo el reproductor.
+  photos      String[] @default([])
   publishedAt DateTime @default(now())
   artistId    String
   createdAt   DateTime @default(now())
